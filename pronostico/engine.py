@@ -190,7 +190,7 @@ def daily(hourly, ens, obs, issue, weights):
         e = e[e["valid"] > issue]
         ens_day = e.groupby(["date", "member"])["precip"].sum().unstack()
     for date, g in hl.groupby("date"):
-        if len(g) < 6 and date != today:
+        if len(g) < 18 and date != today:  # sólo días completos
             continue
         tmax, tmin = g["t2m"].max(), g["t2m"].min()
         if date == today and not obs.empty:  # lo que ya pasó hoy también cuenta
@@ -243,6 +243,54 @@ def daily(hourly, ens, obs, issue, weights):
 
 
 # ---------------------------------------------------------------- verificación
+def patio(fut, issue):
+    """Para cada noche: ¿se puede comer afuera? Mira 21 h y 23 h, y la franja 20-24 h."""
+    P = config.PATIO
+    h = fut.copy()
+    loc = h["valid"].dt.tz_convert(config.TZ)
+    h["date"], h["hl"] = loc.dt.date, loc.dt.hour
+    nights = []
+    for date, g in h.groupby("date"):
+        g = g.set_index("hl")
+        if 21 not in g.index or 23 not in g.index:
+            continue
+        w = g.loc[[x for x in (20, 21, 22, 23) if x in g.index]]
+        t21, t23 = float(g.loc[21, "t2m"]), float(g.loc[23, "t2m"])
+        prob, mm = int(w["pop"].max()), float(w["precip"].sum())
+        vmax = float(w["wspd"].max())
+        rmax = float(w["gust"].max()) if w["gust"].notna().any() else vmax * 1.5
+        dir_txt = wind_name(w.loc[w["wspd"].idxmax(), "wdir"])
+
+        def nivel_t():
+            falta = max(P["t21_min"] - t21, P["t23_min"] - t23)
+            return "ok" if falta <= 0 else ("justo" if falta <= P["margen_t"] else "no")
+
+        def nivel_ll():
+            if prob <= P["prob_max"] and mm < config.RAIN_HOURLY_MM:
+                return "ok"
+            return "justo" if prob <= P["prob_max"] + 20 and mm < 1 else "no"
+
+        def nivel_v():
+            exceso = max(vmax - P["viento_max"], (rmax - P["rafaga_max"]) / 2)
+            return "ok" if exceso <= 0 else ("justo" if exceso <= P["margen_v"] else "no")
+
+        n = {"t": nivel_t(), "ll": nivel_ll(), "v": nivel_v()}
+        oks = sum(x == "ok" for x in n.values())
+        if "no" in n.values():
+            veredicto, nivel = "Mejor adentro", "no"
+        elif oks == 3:
+            veredicto, nivel = "Noche de patio", "ok"
+        else:
+            veredicto, nivel = "Patio con reparos", "justo"
+        nights.append({
+            "fecha": date.isoformat(), "veredicto": veredicto, "nivel": nivel,
+            "temp": {"nivel": n["t"], "t21": round(t21), "t23": round(t23)},
+            "lluvia": {"nivel": n["ll"], "prob": prob, "mm": round(mm, 1)},
+            "viento": {"nivel": n["v"], "kmh": round(vmax), "rafaga": round(rmax), "dir": dir_txt},
+        })
+    return nights[:5]
+
+
 def scoreboard(issued, obs, now):
     out = {"dias": config.SKILL_WINDOW_DAYS, "mae_temp": {}, "n": 0, "ayer": None,
            "acierto_lluvia_dias": None}
@@ -429,5 +477,7 @@ def build(now, obs):
             "pares_verificados": sk["n"],
         },
         "verificacion": sb,
+        "patio": patio(fut, issue),
+        "patio_umbral": config.PATIO,
         "condiciones": {k: v[0] for k, v in COND.items()},
     }

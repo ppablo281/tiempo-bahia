@@ -54,3 +54,14 @@ RAIN_DAILY_MM = 1.0            # umbral de día lluvioso
 
 HTTP_TIMEOUT = 60
 USER_AGENT = "pronostico-bahia-blanca/1.0 (proyecto personal)"
+
+# "¿Patio esta noche?" — umbrales para comer afuera (ajustables)
+PATIO = {
+    "t21_min": 22.0,       # temperatura mínima a las 21 h
+    "t23_min": 20.0,       # temperatura mínima a las 23 h
+    "prob_max": 20,        # % máximo de probabilidad de lluvia entre 20 y 24 h
+    "viento_max": 20.0,    # km/h de viento sostenido máximo entre 20 y 24 h
+    "rafaga_max": 40.0,    # km/h de ráfaga máxima entre 20 y 24 h
+    "margen_t": 2.0,       # hasta 2° por debajo cuenta como "justo"
+    "margen_v": 8.0,       # hasta 8 km/h por encima cuenta como "justo"
+}
