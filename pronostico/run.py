@@ -106,6 +106,10 @@ def main():
     from datetime import datetime, timezone
     now = (datetime.fromisoformat(a.ahora).replace(tzinfo=timezone.utc) if a.ahora else utcnow())
     st = store.load_state()
+    if st.get("version", 1) < 2:
+        # v2 corrige las unidades de lluvia del AIFS: rehacer esa corrida
+        st["done"].pop("ecmwf_aifs", None)
+        st["version"] = 2
 
     if a.solo_pronostico:
         o = obs.load_obs()
