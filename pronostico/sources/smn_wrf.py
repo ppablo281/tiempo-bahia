@@ -4,7 +4,6 @@ Argentina; se lee sólo el punto de grilla de Bahía Blanca."""
 from __future__ import annotations
 
 import json
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -12,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from .. import config
-from ..common import td_from_t_rh, COLUMNS, http_get
+from ..common import td_from_t_rh, COLUMNS
 
 BUCKET = "smn-ar-wrf"
 HTTP = "https://smn-ar-wrf.s3.us-west-2.amazonaws.com"
@@ -29,7 +28,9 @@ def _key(init, lead):
 
 def _fs():
     import s3fs
-    return s3fs.S3FileSystem(anon=True, client_kwargs={"region_name": "us-west-2"})
+    return s3fs.S3FileSystem(anon=True, client_kwargs={"region_name": "us-west-2"},
+                             config_kwargs={"connect_timeout": 20, "read_timeout": 60,
+                                            "retries": {"max_attempts": 2}})
 
 
 def _grid_index(ds):
@@ -48,17 +49,11 @@ def _grid_index(ds):
 
 
 def _open(fs, key):
-    """Abre el NetCDF remoto leyendo sólo los bloques necesarios; si el
-    formato no lo permite, lo baja entero."""
+    """Abre el NetCDF remoto leyendo sólo los bloques necesarios (no baja el
+    archivo entero: cada hora de WRF pesa decenas de MB)."""
     import xarray as xr
-    try:
-        return xr.open_dataset(fs.open(f"{BUCKET}/{key}", "rb", block_size=2**20),
-                               engine="h5netcdf")
-    except Exception:
-        tmp = tempfile.NamedTemporaryFile(suffix=".nc", delete=False)
-        tmp.write(http_get(f"{HTTP}/{key}"))
-        tmp.close()
-        return xr.open_dataset(tmp.name)
+    return xr.open_dataset(fs.open(f"{BUCKET}/{key}", "rb", block_size=2**20),
+                           engine="h5netcdf")
 
 
 def _read_lead(args):
@@ -99,6 +94,12 @@ def is_available(init):
 def fetch(init):
     fs = _fs()
     # el primer archivo va solo para calcular y cachear el índice de grilla
+    try:
+        ds = _open(fs, _key(init, 0))
+        _grid_index(ds)
+        ds.close()
+    except Exception as e:
+        raise RuntimeError(f"no pude leer el NetCDF del WRF en forma parcial: {e}")
     first = _read_lead((fs, init, 0))
     with ThreadPoolExecutor(8) as ex:
         rows = [first] + list(ex.map(_read_lead, [(fs, init, l) for l in range(1, MAX_LEAD + 1)]))
