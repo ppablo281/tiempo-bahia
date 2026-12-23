@@ -11,7 +11,7 @@
   src:url("archivo.woff2") format("woff2")}
 :root{
   --papel:#E9EEE8; --papel-noche:#DDE4DE; --grilla:#A7BFB6; --grilla-suave:#CCDAD3;
-  --tinta:#3D2A78; --lluvia:#1C63B8; --texto:#18211E; --suave:#56635E; --alerta:#B8402C;
+  --tinta:#3D2A78; --lluvia:#1C63B8; --texto:#18211E; --suave:#56635E; --alerta:#B8402C; --ok:#24774F; --justo:#B07414;
   --f:"Archivo", "Helvetica Neue", Arial, sans-serif;
 }
 *{box-sizing:border-box}
@@ -94,6 +94,36 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .ayer span{color:var(--suave);font-size:.82rem}
 .pie{margin-top:48px;color:var(--suave);font-size:.82rem;line-height:1.55;max-width:62ch}
 .error{border-left:3px solid var(--alerta);padding:10px 14px;margin-top:30px}
+
+/* patio */
+.patio{margin:18px 0 6px;padding:18px 18px 16px;border-radius:14px;background:#F4F7F3;border:1.5px solid var(--grilla);position:relative}
+.patio[data-n="ok"]{border-color:var(--ok)}
+.patio[data-n="no"]{border-color:var(--alerta)}
+.patio[data-n="justo"]{border-color:var(--justo)}
+.patio .pre{margin:0;color:var(--suave);font-size:.9rem}
+.patio .ver{margin:2px 0 14px;font-weight:800;font-stretch:118%;font-size:clamp(1.6rem,7vw,2.2rem);line-height:1.05;letter-spacing:-.01em}
+.patio[data-n="ok"] .ver{color:var(--ok)}
+.patio[data-n="no"] .ver{color:var(--alerta)}
+.patio[data-n="justo"] .ver{color:var(--justo)}
+.cuadros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cuadro{position:relative;border-radius:10px;padding:12px 10px 10px;background:var(--papel);border:1.5px solid transparent;display:flex;flex-direction:column;gap:2px;min-height:112px}
+.cuadro[data-n="ok"]{background:color-mix(in srgb,var(--ok) 10%,var(--papel));border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.cuadro[data-n="justo"]{background:color-mix(in srgb,var(--justo) 12%,var(--papel));border-color:color-mix(in srgb,var(--justo) 50%,transparent)}
+.cuadro[data-n="no"]{background:color-mix(in srgb,var(--alerta) 10%,var(--papel));border-color:color-mix(in srgb,var(--alerta) 45%,transparent)}
+.cuadro svg.ic{width:24px;height:24px;color:var(--texto)}
+.cuadro .val{font-weight:700;font-stretch:112%;font-size:1.3rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.cuadro .det{font-size:.78rem;color:var(--suave);line-height:1.3}
+.sello{position:absolute;top:9px;right:9px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:.8rem}
+.cuadro[data-n="ok"] .sello{background:var(--ok)}
+.cuadro[data-n="justo"] .sello{background:var(--justo)}
+.cuadro[data-n="no"] .sello{background:var(--alerta)}
+.noches{display:flex;gap:8px;overflow-x:auto;margin:12px -2px 0;padding:2px;scrollbar-width:none}
+.noche{flex:none;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:999px;background:var(--papel);border:1px solid var(--grilla-suave);font-size:.85rem;white-space:nowrap}
+.noche b{font-weight:600}
+.puntos{display:flex;gap:3px}
+.puntos i{width:9px;height:9px;border-radius:3px;display:block}
+.puntos i[data-n="ok"]{background:var(--ok)}.puntos i[data-n="justo"]{background:var(--justo)}.puntos i[data-n="no"]{background:var(--alerta)}
+@media (max-width:420px){.cuadro{padding:10px 8px}.cuadro .val{font-size:1.1rem}}
 @media (prefers-reduced-motion:no-preference){
   .pluma{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:trazo 1.6s cubic-bezier(.4,.1,.2,1) .15s forwards}
   @keyframes trazo{to{stroke-dashoffset:0}}
@@ -231,6 +261,37 @@ function termografo(horas, dias) {
   return s + "</svg>";
 }
 
+
+/* ---------- ¿patio esta noche? ---------- */
+const IC_T = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M10 4.5a2 2 0 0 1 4 0v9.3a4 4 0 1 1-4 0z"/><path d="M12 10v6"/></svg>';
+const IC_LL = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5s-6 6.6-6 10.8a6 6 0 0 0 12 0C18 10.1 12 3.5 12 3.5z"/></svg>';
+const IC_V = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h7"/></svg>';
+const SELLO = { ok: "✓", justo: "~", no: "✕" };
+const TXT = { ok: "ok", justo: "justo", no: "no" };
+function patioHTML(F) {
+  const P = F.patio || [];
+  if (!P.length) return "";
+  const hoyF = F.dias[0] && F.dias[0].fecha;
+  const nom = n => n.fecha === hoyF ? "Esta noche" : (F.dias.findIndex(d => d.fecha === n.fecha) === 1 ? "Mañana a la noche" : nombreDia(n.fecha, 9) + " a la noche");
+  const n = P[0];
+  const cuadro = (k, ic, val, det, etiqueta) => `<div class="cuadro" data-n="${k}" aria-label="${etiqueta}: ${TXT[k]}">
+      <span class="sello" aria-hidden="true">${SELLO[k]}</span>${ic}<span class="val">${val}</span><span class="det">${det}</span></div>`;
+  const lluviaVal = n.lluvia.prob <= 5 ? "Seco" : n.lluvia.prob + "%";
+  const lluviaDet = n.lluvia.mm >= 0.1 ? `${n.lluvia.mm} mm entre 20 y 24 h` : "sin lluvia de 20 a 24 h";
+  const otras = P.slice(1).map(x => `<span class="noche" data-n="${x.nivel}"><b>${nom(x).replace(" a la noche", "")}</b>
+      <span class="puntos" aria-label="${x.veredicto}"><i data-n="${x.temp.nivel}"></i><i data-n="${x.lluvia.nivel}"></i><i data-n="${x.viento.nivel}"></i></span>${x.veredicto}</span>`).join("");
+  return `<section class="patio" data-n="${n.nivel}" aria-label="Comer afuera">
+    <p class="pre">${nom(n)}, ¿patio?</p>
+    <p class="ver">${n.veredicto}</p>
+    <div class="cuadros">
+      ${cuadro(n.temp.nivel, IC_T, `${n.temp.t21}°`, `a las 21 h, ${n.temp.t23}° a las 23 h`, "Temperatura")}
+      ${cuadro(n.lluvia.nivel, IC_LL, lluviaVal, lluviaDet, "Lluvia")}
+      ${cuadro(n.viento.nivel, IC_V, `${n.viento.kmh} km/h`, `del ${n.viento.dir}, ráfagas de ${n.viento.rafaga}`, "Viento")}
+    </div>
+    ${otras ? `<div class="noches">${otras}</div>` : ""}
+  </section>`;
+}
+
 /* ---------- render ---------- */
 function render(F) {
   window.F = F;
@@ -270,6 +331,8 @@ function render(F) {
     <h1 class="lugar">${F.lugar}</h1>
     <span class="emitido">Pronóstico de las ${F.emitido_local.split(" ")[1]} h</span>
   </header>
+
+  ${patioHTML(F)}
 
   <section class="ahora" aria-label="Ahora">
     <div class="temp">${Math.round(o && o.temp != null && o.hace_min < 90 ? o.temp : a.temp)}<sup>°</sup></div>
