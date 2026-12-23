@@ -26,13 +26,6 @@ def _key(init, lead):
             f"WRFDETAR_01H_{d}_{init:%H}_{lead:03d}.nc")
 
 
-def _fs():
-    import s3fs
-    return s3fs.S3FileSystem(anon=True, client_kwargs={"region_name": "us-west-2"},
-                             config_kwargs={"connect_timeout": 20, "read_timeout": 60,
-                                            "retries": {"max_attempts": 2}})
-
-
 def _grid_index(ds):
     """Busca el punto de la grilla Lambert más cercano a la estación y lo cachea."""
     if INDEX_CACHE.exists():
@@ -48,33 +41,52 @@ def _grid_index(ds):
     return int(iy), int(ix)
 
 
-def _open(fs, key):
-    """Abre el NetCDF remoto leyendo sólo los bloques necesarios (no baja el
-    archivo entero: cada hora de WRF pesa decenas de MB)."""
-    import xarray as xr
-    return xr.open_dataset(fs.open(f"{BUCKET}/{key}", "rb", block_size=2**20),
-                           engine="h5netcdf")
+_first_error = []
+
+
+def _download(key, dest):
+    """Baja un archivo del bucket por HTTPS (unos 35 MB por hora de pronóstico)."""
+    import requests
+    with requests.get(f"{HTTP}/{key}", stream=True, timeout=60) as r:
+        r.raise_for_status()
+        with open(dest, "wb") as f:
+            for chunk in r.iter_content(1 << 20):
+                f.write(chunk)
 
 
 def _read_lead(args):
     fs, init, lead = args
+    import os
+    import tempfile
+    import xarray as xr
+    fd, tmp = tempfile.mkstemp(suffix=".nc")
+    os.close(fd)
     try:
-        ds = _open(fs, _key(init, lead))
-    except Exception:
+        _download(_key(init, lead), tmp)
+        with xr.open_dataset(tmp, engine="netcdf4") as ds:
+            if lead == 0:
+                print(f"[smn_wrf] variables: {sorted(ds.data_vars)[:25]}", flush=True)
+            iy, ix = _grid_index(ds)
+
+            def val(name):
+                if name not in ds:
+                    return np.nan
+                a = ds[name]
+                return float(a.isel({a.dims[-2]: iy, a.dims[-1]: ix}).values.squeeze())
+
+            row = {"lead_h": lead, "t2m": val("T2"), "rh": val("HR2"), "precip": val("PP"),
+                   "wspd": val("magViento10") * 3.6, "wdir": val("dirViento10"),
+                   "psfc": val("PSFC")}
+        return row
+    except Exception as e:
+        if not _first_error:
+            _first_error.append(f"lead {lead}: {type(e).__name__}: {e}")
         return None
-    iy, ix = _grid_index(ds)
-
-    def val(name):
-        if name not in ds:
-            return np.nan
-        a = ds[name]
-        return float(a.isel({a.dims[-2]: iy, a.dims[-1]: ix}).values.squeeze())
-
-    row = {"lead_h": lead, "t2m": val("T2"), "rh": val("HR2"), "precip": val("PP"),
-           "wspd": val("magViento10") * 3.6, "wdir": val("dirViento10"),
-           "psfc": val("PSFC")}
-    ds.close()
-    return row
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
 
 
 def candidate_inits(now):
@@ -85,29 +97,28 @@ def candidate_inits(now):
 
 
 def is_available(init):
+    import requests
     try:
-        return _fs().exists(f"{BUCKET}/{_key(init, MAX_LEAD)}")
-    except Exception:
+        return requests.head(f"{HTTP}/{_key(init, MAX_LEAD)}", timeout=30).status_code == 200
+    except requests.RequestException:
         return False
 
 
 def fetch(init):
-    fs = _fs()
-    # el primer archivo va solo para calcular y cachear el índice de grilla
-    try:
-        ds = _open(fs, _key(init, 0))
-        _grid_index(ds)
-        ds.close()
-    except Exception as e:
-        raise RuntimeError(f"no pude leer el NetCDF del WRF en forma parcial: {e}")
-    first = _read_lead((fs, init, 0))
-    with ThreadPoolExecutor(8) as ex:
-        rows = [first] + list(ex.map(_read_lead, [(fs, init, l) for l in range(1, MAX_LEAD + 1)]))
+    _first_error.clear()
+    first = _read_lead((None, init, 0))   # calcula y guarda el índice de grilla
+    with ThreadPoolExecutor(6) as ex:
+        rows = [first] + list(ex.map(_read_lead, [(None, init, l) for l in range(1, MAX_LEAD + 1)]))
     rows = [r for r in rows if r]
+    print(f"[smn_wrf] {len(rows)} horas leídas", flush=True)
+    if _first_error:
+        print(f"[smn_wrf] primer error: {_first_error[0]}", flush=True)
     if not rows:
         return None
     df = pd.DataFrame(rows).sort_values("lead_h")
     df["td2m"] = td_from_t_rh(df["t2m"], df["rh"])
+    if df["psfc"].median() > 2000:  # viene en Pa
+        df["psfc"] = df["psfc"] / 100
     # presión al nivel del mar aproximada (estación a ~75 m)
     df["mslp"] = df["psfc"] * np.exp(75 / (29.3 * (df["t2m"] + 273.15)))
     df["valid"] = [init + timedelta(hours=int(h)) for h in df["lead_h"]]

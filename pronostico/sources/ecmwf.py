@@ -26,9 +26,14 @@ def _steps(model, init):
     return list(range(0, max_h + 1, step))
 
 
-def _client(model):
+SOURCES = ["ecmwf", "azure", "aws"]  # servidor oficial primero; AWS a veces devuelve 503
+_source_ok = {}
+
+
+def _client(model, source=None):
     from ecmwf.opendata import Client
-    return Client(source="aws", model=MODELS[model][0], resol="0p25")
+    return Client(source=source or _source_ok.get(model, SOURCES[0]),
+                  model=MODELS[model][0], resol="0p25")
 
 
 def candidate_inits(model, now):
@@ -40,12 +45,16 @@ def candidate_inits(model, now):
 
 
 def is_available(model, init):
-    try:
-        c = _client(model)
-        latest = c.latest(type="fc", step=_steps(model, init)[-1], param="2t")
-        return latest.replace(tzinfo=init.tzinfo) >= init
-    except Exception:
-        return False
+    for src in SOURCES:
+        try:
+            c = _client(model, src)
+            latest = c.latest(type="fc", step=_steps(model, init)[-1], param="2t")
+            _source_ok[model] = src
+            print(f"[{model}] usando servidor {src}", flush=True)
+            return latest.replace(tzinfo=init.tzinfo) >= init
+        except Exception as e:
+            print(f"[{model}] servidor {src} no responde: {e}", flush=True)
+    return False
 
 
 def fetch(model, init):
