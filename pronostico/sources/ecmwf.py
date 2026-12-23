@@ -1,0 +1,64 @@
+"""ECMWF open data (licencia CC-BY-4.0): modelo físico IFS y modelo de IA AIFS.
+Se usa el paquete oficial ecmwf-opendata, que baja sólo los campos pedidos."""
+from __future__ import annotations
+
+import tempfile
+from datetime import timedelta
+
+from .. import config
+from ..common import grib_point_messages, messages_to_frames
+
+PARAMS = ["2t", "2d", "10u", "10v", "tp", "tcc", "msl"]
+PARAMS_MIN = ["2t", "2d", "10u", "10v", "tp", "msl"]
+
+MODELS = {
+    # modelo propio -> (modelo ecmwf-opendata, paso en horas, demora aprox.)
+    "ecmwf_ifs": ("ifs", 3, 7.5),
+    "ecmwf_aifs": ("aifs-single", 6, 5.0),
+}
+
+
+def _steps(model, init):
+    _, step, _ = MODELS[model]
+    max_h = config.HORIZON_H
+    if model == "ecmwf_ifs" and init.hour in (6, 18):
+        max_h = min(max_h, 90)
+    return list(range(0, max_h + 1, step))
+
+
+def _client(model):
+    from ecmwf.opendata import Client
+    return Client(source="aws", model=MODELS[model][0], resol="0p25")
+
+
+def candidate_inits(model, now):
+    delay = MODELS[model][2]
+    base = now.replace(minute=0, second=0, microsecond=0)
+    base = base.replace(hour=base.hour - base.hour % 6)
+    return [base - timedelta(hours=6 * i) for i in range(4)
+            if base - timedelta(hours=6 * i) <= now - timedelta(hours=delay)]
+
+
+def is_available(model, init):
+    try:
+        c = _client(model)
+        latest = c.latest(type="fc", step=_steps(model, init)[-1], param="2t")
+        return latest.replace(tzinfo=init.tzinfo) >= init
+    except Exception:
+        return False
+
+
+def fetch(model, init):
+    c = _client(model)
+    with tempfile.TemporaryDirectory() as tmp:
+        target = f"{tmp}/{model}.grib2"
+        req = dict(date=init.strftime("%Y%m%d"), time=init.hour, type="fc",
+                   step=_steps(model, init), target=target)
+        try:
+            c.retrieve(param=PARAMS, **req)
+        except Exception:
+            # algunos parámetros (ej. nubosidad en AIFS) pueden no estar
+            c.retrieve(param=PARAMS_MIN, **req)
+        msgs = grib_point_messages(target)
+    frames = messages_to_frames(msgs, init, tp_to_mm=1000.0)
+    return frames.get(0)
