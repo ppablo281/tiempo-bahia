@@ -16,6 +16,8 @@ MODELS = {
     "ecmwf_ifs": ("ifs", 3, 7.5),
     "ecmwf_aifs": ("aifs-single", 6, 5.0),
 }
+# el IFS da la lluvia en metros; el AIFS ya viene en mm (kg/m²)
+TP_TO_MM = {"ecmwf_ifs": 1000.0, "ecmwf_aifs": 1.0}
 
 
 def _steps(model, init):
@@ -69,5 +71,5 @@ def fetch(model, init):
             # algunos parámetros (ej. nubosidad en AIFS) pueden no estar
             c.retrieve(param=PARAMS_MIN, **req)
         msgs = grib_point_messages(target)
-    frames = messages_to_frames(msgs, init, tp_to_mm=1000.0)
+    frames = messages_to_frames(msgs, init, tp_to_mm=TP_TO_MM[model])
     return frames.get(0)
