@@ -89,12 +89,12 @@ def save_state(st):
 
 
 # ---------------------------------------------------------------- emitidos
-def archive_issued(issued_at, hourly: pd.DataFrame):
+def archive_issued(issued_at, hourly: pd.DataFrame, loc="bb"):
     """Guarda el pronóstico emitido (crudo del blend + final + cada modelo)
     en un CSV mensual. Sirve para verificar y para entrenar la corrección."""
     if issued_at.hour % config.ISSUE_ARCHIVE_EVERY_H:
         return
-    p = config.ISSUED / f"{issued_at:%Y-%m}.csv"
+    p = config.issued_dir(loc) / f"{issued_at:%Y-%m}.csv"
     p.parent.mkdir(parents=True, exist_ok=True)
     d = hourly.copy()
     d.insert(0, "issued", issued_at.strftime("%Y-%m-%dT%H:%MZ"))
@@ -106,9 +106,10 @@ def archive_issued(issued_at, hourly: pd.DataFrame):
     d.round(2).to_csv(p, index=False)
 
 
-def load_issued(since):
+def load_issued(since, loc="bb"):
     frames = []
-    for p in sorted(config.ISSUED.glob("*.csv")) if config.ISSUED.exists() else []:
+    d = config.issued_dir(loc)
+    for p in sorted(d.glob("*.csv")) if d.exists() else []:
         df = pd.read_csv(p)
         frames.append(df)
     if not frames:

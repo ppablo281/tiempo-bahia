@@ -8,7 +8,7 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 from .. import config
-from ..common import http_get, grib_point_messages, messages_to_frames
+from ..common import http_get, grib_points, messages_to_frames, all_points
 
 BASE = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25_1hr.pl"
 VARS = ["TMP", "DPT", "UGRD", "VGRD", "GUST", "APCP", "TCDC", "CAPE", "PRMSL"]
@@ -20,10 +20,11 @@ STEP_PAUSE_S = 0.7    # NOMADS bloquea si superás ~120 pedidos por minuto
 
 def _url(init, fh):
     d, hh = init.strftime("%Y%m%d"), init.strftime("%H")
-    lon0 = (config.LON - 1.0) % 360
+    pts = all_points().values()
+    lats, lons = [p[0] for p in pts], [p[1] % 360 for p in pts]
     q = {"dir": f"/gfs.{d}/{hh}/atmos", "file": f"gfs.t{hh}z.pgrb2.0p25.f{fh:03d}",
-         "subregion": "", "toplat": config.LAT + 1, "bottomlat": config.LAT - 1,
-         "leftlon": lon0, "rightlon": lon0 + 2}
+         "subregion": "", "toplat": max(lats) + 0.75, "bottomlat": min(lats) - 0.75,
+         "leftlon": min(lons) - 0.75, "rightlon": max(lons) + 0.75}
     for v in VARS:
         q[f"var_{v}"] = "on"
     for lv in LEVELS:
@@ -44,7 +45,9 @@ def is_available(init):
 
 
 def fetch(init):
-    msgs = []
+    """Devuelve {punto: DataFrame}: 'bb', 'mh' y 'mh_mar' (con temperatura del agua)."""
+    pts = all_points()
+    msgs = {k: [] for k in pts}
     with tempfile.TemporaryDirectory() as tmp:
         for fh in range(0, config.HORIZON_H + 1):
             data = http_get(_url(init, fh), ok404=True)
@@ -53,7 +56,12 @@ def fetch(init):
             p = f"{tmp}/f{fh:03d}.grb2"
             with open(p, "wb") as f:
                 f.write(data)
-            msgs += grib_point_messages(p)
+            for k, ms in grib_points(p, pts).items():
+                msgs[k] += ms
             time.sleep(STEP_PAUSE_S)
-    frames = messages_to_frames(msgs, init, tp_to_mm=1.0)
-    return frames.get(0)
+    out = {}
+    for k, ms in msgs.items():
+        fr = messages_to_frames(ms, init, tp_to_mm=1.0).get(0)
+        if fr is not None:
+            out[k] = fr
+    return out

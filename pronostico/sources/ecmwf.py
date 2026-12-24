@@ -6,7 +6,7 @@ import tempfile
 from datetime import timedelta
 
 from .. import config
-from ..common import grib_point_messages, messages_to_frames
+from ..common import grib_points, messages_to_frames
 
 PARAMS = ["2t", "2d", "10u", "10v", "tp", "tcc", "msl"]
 PARAMS_MIN = ["2t", "2d", "10u", "10v", "tp", "msl"]
@@ -70,6 +70,11 @@ def fetch(model, init):
         except Exception:
             # algunos parámetros (ej. nubosidad en AIFS) pueden no estar
             c.retrieve(param=PARAMS_MIN, **req)
-        msgs = grib_point_messages(target)
-    frames = messages_to_frames(msgs, init, tp_to_mm=TP_TO_MM[model])
-    return frames.get(0)
+        pts = {k: (L["lat"], L["lon"]) for k, L in config.LOCATIONS.items()}
+        res = grib_points(target, pts)
+    out = {}
+    for k, ms in res.items():
+        fr = messages_to_frames(ms, init, tp_to_mm=TP_TO_MM[model]).get(0)
+        if fr is not None:
+            out[k] = fr
+    return out

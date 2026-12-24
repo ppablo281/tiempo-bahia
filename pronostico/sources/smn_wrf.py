@@ -27,18 +27,22 @@ def _key(init, lead):
 
 
 def _grid_index(ds):
-    """Busca el punto de la grilla Lambert más cercano a la estación y lo cachea."""
+    """Busca, para cada localidad, el punto de la grilla Lambert más cercano y lo cachea."""
     if INDEX_CACHE.exists():
         c = json.loads(INDEX_CACHE.read_text())
-        return c["iy"], c["ix"]
+        if all(k in c for k in config.LOCATIONS):
+            return {k: (c[k]["iy"], c[k]["ix"]) for k in config.LOCATIONS}
     lat = np.asarray(ds["lat"]).squeeze()
     lon = np.asarray(ds["lon"]).squeeze()
-    d2 = (lat - config.LAT) ** 2 + ((lon - config.LON) * np.cos(np.radians(config.LAT))) ** 2
-    iy, ix = np.unravel_index(np.nanargmin(d2), d2.shape)
+    out, cache = {}, {}
+    for k, L in config.LOCATIONS.items():
+        d2 = (lat - L["lat"]) ** 2 + ((lon - L["lon"]) * np.cos(np.radians(L["lat"]))) ** 2
+        iy, ix = np.unravel_index(np.nanargmin(d2), d2.shape)
+        out[k] = (int(iy), int(ix))
+        cache[k] = {"iy": int(iy), "ix": int(ix), "lat": float(lat[iy, ix]), "lon": float(lon[iy, ix])}
     INDEX_CACHE.parent.mkdir(parents=True, exist_ok=True)
-    INDEX_CACHE.write_text(json.dumps({"iy": int(iy), "ix": int(ix),
-                                       "lat": float(lat[iy, ix]), "lon": float(lon[iy, ix])}))
-    return int(iy), int(ix)
+    INDEX_CACHE.write_text(json.dumps(cache))
+    return out
 
 
 _first_error = []
@@ -66,18 +70,19 @@ def _read_lead(args):
         with xr.open_dataset(tmp, engine="netcdf4") as ds:
             if lead == 0:
                 print(f"[smn_wrf] variables: {sorted(ds.data_vars)[:25]}", flush=True)
-            iy, ix = _grid_index(ds)
+            idx = _grid_index(ds)
+            rows = {}
+            for k, (iy, ix) in idx.items():
+                def val(name):
+                    if name not in ds:
+                        return np.nan
+                    a = ds[name]
+                    return float(a.isel({a.dims[-2]: iy, a.dims[-1]: ix}).values.squeeze())
 
-            def val(name):
-                if name not in ds:
-                    return np.nan
-                a = ds[name]
-                return float(a.isel({a.dims[-2]: iy, a.dims[-1]: ix}).values.squeeze())
-
-            row = {"lead_h": lead, "t2m": val("T2"), "rh": val("HR2"), "precip": val("PP"),
-                   "wspd": val("magViento10") * 3.6, "wdir": val("dirViento10"),
-                   "psfc": val("PSFC")}
-        return row
+                rows[k] = {"lead_h": lead, "t2m": val("T2"), "rh": val("HR2"), "precip": val("PP"),
+                           "wspd": val("magViento10") * 3.6, "wdir": val("dirViento10"),
+                           "psfc": val("PSFC")}
+        return rows
     except Exception as e:
         if not _first_error:
             _first_error.append(f"lead {lead}: {type(e).__name__}: {e}")
@@ -115,14 +120,17 @@ def fetch(init):
         print(f"[smn_wrf] primer error: {_first_error[0]}", flush=True)
     if not rows:
         return None
-    df = pd.DataFrame(rows).sort_values("lead_h")
-    df["td2m"] = td_from_t_rh(df["t2m"], df["rh"])
-    if df["psfc"].median() > 2000:  # viene en Pa
-        df["psfc"] = df["psfc"] / 100
-    # presión al nivel del mar aproximada (estación a ~75 m)
-    df["mslp"] = df["psfc"] * np.exp(75 / (29.3 * (df["t2m"] + 273.15)))
-    df["valid"] = [init + timedelta(hours=int(h)) for h in df["lead_h"]]
-    for c in COLUMNS:
-        if c not in df:
-            df[c] = np.nan
-    return df[["valid", "lead_h"] + COLUMNS].reset_index(drop=True)
+    out = {}
+    for k in config.LOCATIONS:
+        df = pd.DataFrame([r[k] for r in rows if k in r]).sort_values("lead_h")
+        df["td2m"] = td_from_t_rh(df["t2m"], df["rh"])
+        if df["psfc"].median() > 2000:  # viene en Pa
+            df["psfc"] = df["psfc"] / 100
+        # presión al nivel del mar aproximada (estación a ~75 m)
+        df["mslp"] = df["psfc"] * np.exp(75 / (29.3 * (df["t2m"] + 273.15)))
+        df["valid"] = [init + timedelta(hours=int(h)) for h in df["lead_h"]]
+        for c in COLUMNS:
+            if c not in df:
+                df[c] = np.nan
+        out[k] = df[["valid", "lead_h"] + COLUMNS].reset_index(drop=True)
+    return out

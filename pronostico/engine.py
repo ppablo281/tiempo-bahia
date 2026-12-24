@@ -10,6 +10,7 @@ import pandas as pd
 from . import config, store, sun
 from .common import apparent_temp, floor_hour, rh_from_t_td
 from .corrector import correct, make_pairs
+from . import actividades
 
 DET_MODELS = list(config.PRIOR_WEIGHTS)
 BLEND_VARS = ["t2m", "td2m", "wspd", "gust", "precip", "tcc", "cape", "mslp"]
@@ -178,7 +179,8 @@ def condition(r, is_day):
 
 
 # ---------------------------------------------------------------- diario
-def daily(hourly, ens, obs, issue, weights):
+def daily(hourly, ens, obs, issue, weights, L=None):
+    L = L or config.LOCATIONS["bb"]
     hl = hourly.copy()
     hl["date"] = hl["valid"].dt.tz_convert(config.TZ).dt.date
     days = []
@@ -227,7 +229,7 @@ def daily(hourly, ens, obs, issue, weights):
             cond = condition({"pop": 0, "precip": 0, "t2m": 20,
                               "tcc": mean_tcc if not pd.isna(mean_tcc) else 40}, True)
         imax = g["wspd"].idxmax()
-        rise, sset = sun.sunrise_sunset(date, config.LAT, config.LON)
+        rise, sset = sun.sunrise_sunset(date, L["lat"], L["lon"])
         days.append({
             "fecha": date.isoformat(), "tmax": round(float(tmax)), "tmin": round(float(tmin)),
             "lluvia_mm": round(rain, 1), "lluvia_p90_mm": None if np.isnan(p90) else round(p90, 1),
@@ -243,52 +245,20 @@ def daily(hourly, ens, obs, issue, weights):
 
 
 # ---------------------------------------------------------------- verificación
-def patio(fut, issue):
-    """Para cada noche: ¿se puede comer afuera? Mira 21 h y 23 h, y la franja 20-24 h."""
-    P = config.PATIO
-    h = fut.copy()
-    loc = h["valid"].dt.tz_convert(config.TZ)
-    h["date"], h["hl"] = loc.dt.date, loc.dt.hour
-    nights = []
-    for date, g in h.groupby("date"):
-        g = g.set_index("hl")
-        if 21 not in g.index or 23 not in g.index:
+def add_marine(fut, loc, now):
+    """Suma temperatura del agua y olas (sólo localidades con playa)."""
+    fut = fut.copy()
+    for key, cols in ((f"mar@{loc}", ["sst"]), (f"olas@{loc}", ["olas", "periodo", "dir_olas"])):
+        _, df = store.latest_run(key, now, max_age_h=48)
+        if df is None:
             continue
-        w = g.loc[[x for x in (20, 21, 22, 23) if x in g.index]]
-        t21, t23 = float(g.loc[21, "t2m"]), float(g.loc[23, "t2m"])
-        prob, mm = int(w["pop"].max()), float(w["precip"].sum())
-        vmax = float(w["wspd"].max())
-        rmax = float(w["gust"].max()) if w["gust"].notna().any() else vmax * 1.5
-        dir_txt = wind_name(w.loc[w["wspd"].idxmax(), "wdir"])
-
-        def nivel_t():
-            falta = max(P["t21_min"] - t21, P["t23_min"] - t23)
-            return "ok" if falta <= 0 else ("justo" if falta <= P["margen_t"] else "no")
-
-        def nivel_ll():
-            if prob <= P["prob_max"] and mm < config.RAIN_HOURLY_MM:
-                return "ok"
-            return "justo" if prob <= P["prob_max"] + 20 and mm < 1 else "no"
-
-        def nivel_v():
-            exceso = max(vmax - P["viento_max"], (rmax - P["rafaga_max"]) / 2)
-            return "ok" if exceso <= 0 else ("justo" if exceso <= P["margen_v"] else "no")
-
-        n = {"t": nivel_t(), "ll": nivel_ll(), "v": nivel_v()}
-        oks = sum(x == "ok" for x in n.values())
-        if "no" in n.values():
-            veredicto, nivel = "Mejor adentro", "no"
-        elif oks == 3:
-            veredicto, nivel = "Noche de patio", "ok"
-        else:
-            veredicto, nivel = "Patio con reparos", "justo"
-        nights.append({
-            "fecha": date.isoformat(), "veredicto": veredicto, "nivel": nivel,
-            "temp": {"nivel": n["t"], "t21": round(t21), "t23": round(t23)},
-            "lluvia": {"nivel": n["ll"], "prob": prob, "mm": round(mm, 1)},
-            "viento": {"nivel": n["v"], "kmh": round(vmax), "rafaga": round(rmax), "dir": dir_txt},
-        })
-    return nights[:5]
+        d = df.set_index("valid")[[c for c in cols if c in df]].sort_index()
+        d = d[~d.index.duplicated()]
+        idx = d.index.union(pd.DatetimeIndex(fut["valid"]))
+        d = d.reindex(idx).interpolate(method="time", limit_area="inside")
+        for c in d.columns:
+            fut[c] = d[c].reindex(pd.DatetimeIndex(fut["valid"])).values
+    return fut
 
 
 def scoreboard(issued, obs, now):
@@ -373,25 +343,26 @@ def discussion(now_block, days, hourly):
 
 
 # ---------------------------------------------------------------- principal
-def build(now, obs):
+def build(now, obs, loc="bb"):
+    L = config.LOCATIONS[loc]
     issue = floor_hour(now)
     start = issue - timedelta(hours=3)
     hours = pd.date_range(start, issue + timedelta(hours=config.HORIZON_H), freq="h", tz="UTC")
 
     models, used = {}, {}
     for m in DET_MODELS:
-        init, df = store.latest_run(m, now)
+        init, df = store.latest_run(config.model_key(m, loc), now)
         if df is not None:
             models[m] = df
             used[m] = init.strftime("%Y-%m-%d %HZ")
     if not models:
         raise RuntimeError("No hay ninguna corrida de modelo reciente para pronosticar")
-    ens_init, ens = store.latest_run("gefs", now)
+    ens_init, ens = store.latest_run(config.model_key("gefs", loc), now)
     if ens is not None:
         used["gefs"] = ens_init.strftime("%Y-%m-%d %HZ")
 
     since = now - pd.Timedelta(days=60)
-    issued = store.load_issued(since)
+    issued = store.load_issued(since, loc)
     sk = skill_weights(issued, obs, now)
     weights = {m: sk["pesos"].get(m, 0) for m in models}
     tot = sum(weights.values()) or 1
@@ -414,13 +385,13 @@ def build(now, obs):
     base_err = 0.9 + 0.02 * h["lead_h"].clip(lower=0)
     sigma = np.sqrt(h["spread_t2m"].fillna(0) ** 2 + base_err ** 2)
     h["t_lo"], h["t_hi"] = h["t2m"] - 1.28 * sigma, h["t2m"] + 1.28 * sigma
-    h["is_day"] = [sun.elevation(t.to_pydatetime(), config.LAT, config.LON) > -0.83 for t in h["valid"]]
+    h["is_day"] = [sun.elevation(t.to_pydatetime(), L["lat"], L["lon"]) > -0.83 for t in h["valid"]]
     h["cond"] = [condition(r, d) for r, d in zip(h.to_dict("records"), h["is_day"])]
 
     fut = h[(h["valid"] >= issue) & h["t2m"].notna()].reset_index(drop=True)
     store.archive_issued(issue, fut[[c for c in fut.columns
                                      if c not in ("lead_bin", "hour_blk", "is_day", "cond")
-                                     and not c.startswith(("h_", "d_", "wd_"))]])
+                                     and not c.startswith(("h_", "d_", "wd_"))]], loc)
 
     # observación actual
     last_obs = None
@@ -439,7 +410,9 @@ def build(now, obs):
                         "fenomeno": r.get("wx") if isinstance(r.get("wx"), str) else "",
                         "fuente": r["source"]}
 
-    days = daily(fut, ens, obs, issue, weights)
+    days = daily(fut, ens, obs, issue, weights, L)
+    fut = add_marine(fut, loc, now)
+    acts = actividades.build(fut, days, L, loc)
 
     def rnd(x, n=0):
         return None if pd.isna(x) else (round(float(x), n) if n else int(round(float(x))))
@@ -458,7 +431,8 @@ def build(now, obs):
     now_block = hourly_out[0] if hourly_out else None
     sb = scoreboard(issued, obs, now)
     return {
-        "lugar": config.PLACE, "lat": config.LAT, "lon": config.LON,
+        "lugar": L["nombre"], "loc": loc, "lat": L["lat"], "lon": L["lon"],
+        "localidades": [{"id": k, "nombre": v["nombre"], "json": v["json"]} for k, v in config.LOCATIONS.items()],
         "emitido": issue.strftime("%Y-%m-%dT%H:%MZ"),
         "emitido_local": issue.astimezone(config.TZ).strftime("%d/%m %H:%M"),
         "generado": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -477,7 +451,6 @@ def build(now, obs):
             "pares_verificados": sk["n"],
         },
         "verificacion": sb,
-        "patio": patio(fut, issue),
-        "patio_umbral": config.PATIO,
+        "actividades": acts,
         "condiciones": {k: v[0] for k, v in COND.items()},
     }

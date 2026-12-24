@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from .. import config
-from ..common import http_get, grib_point_messages, messages_to_frames
+from ..common import http_get, grib_points, messages_to_frames
 
 BASE = "https://noaa-gefs-pds.s3.amazonaws.com"
 WANTED = [("APCP", "surface"), ("TMP", "2 m above ground")]
@@ -40,17 +40,19 @@ def _fetch_one(args):
     url = _path(init, member, fh)
     idx = http_get(url + ".idx", ok404=True)
     if idx is None:
-        return []
+        return {}
     chunks = []
     for a, b in _ranges(idx.decode()):
         chunks.append(http_get(url, headers={"Range": f"bytes={a}-{b}"}))
     p = f"{tmp}/m{member:02d}_f{fh:03d}.grb2"
     with open(p, "wb") as f:
         f.write(b"".join(chunks))
-    msgs = grib_point_messages(p)
-    for m in msgs:
-        m["number"] = member
-    return msgs
+    pts = {k: (L["lat"], L["lon"]) for k, L in config.LOCATIONS.items()}
+    res = grib_points(p, pts)
+    for ms in res.values():
+        for m in ms:
+            m["number"] = member
+    return res
 
 
 def candidate_inits(now):
@@ -67,13 +69,14 @@ def is_available(init):
 
 
 def fetch(init):
-    """Devuelve {miembro: DataFrame horario}."""
+    """Devuelve {localidad: {miembro: DataFrame horario}}."""
     with tempfile.TemporaryDirectory() as tmp:
         jobs = [(init, m, fh, tmp)
                 for m in range(config.GEFS_MEMBERS)
                 for fh in range(config.GEFS_STEP_H, config.HORIZON_H + 1, config.GEFS_STEP_H)]
-        msgs = []
+        msgs = {k: [] for k in config.LOCATIONS}
         with ThreadPoolExecutor(12) as ex:
             for r in ex.map(_fetch_one, jobs):
-                msgs += r
-    return messages_to_frames(msgs, init, tp_to_mm=1.0)
+                for k, ms in (r or {}).items():
+                    msgs[k] += ms
+    return {k: messages_to_frames(ms, init, tp_to_mm=1.0) for k, ms in msgs.items() if ms}

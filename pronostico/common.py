@@ -14,6 +14,7 @@ import requests
 from . import config
 
 COLUMNS = ["t2m", "td2m", "rh", "wspd", "gust", "wdir", "precip", "tcc", "cape", "mslp"]
+MARINE = ["sst", "olas", "periodo", "dir_olas"]
 
 
 # ---------------------------------------------------------------- HTTP
@@ -39,12 +40,22 @@ def http_get(url, *, headers=None, retries=3, pause=2.0, ok404=False):
 
 
 # ---------------------------------------------------------------- GRIB
-def grib_point_messages(path, lat=config.LAT, lon=config.LON):
-    """Lee todos los mensajes de un GRIB y devuelve el valor del punto de
-    grilla más cercano junto con sus metadatos."""
+def all_points():
+    """Todos los puntos a extraer: {nombre: (lat, lon)}. 'mh_mar' es el mar de Monte Hermoso."""
+    pts = {}
+    for k, L in config.LOCATIONS.items():
+        pts[k] = (L["lat"], L["lon"])
+        if L.get("mar"):
+            pts[f"{k}_mar"] = L["mar"]
+    return pts
+
+
+def grib_points(path, points):
+    """Lee todos los mensajes de un GRIB y devuelve, para cada punto pedido, el
+    valor del punto de grilla más cercano con sus metadatos: {punto: [msg, ...]}."""
     import eccodes
 
-    out = []
+    out = {k: [] for k in points}
     with open(path, "rb") as f:
         while True:
             gid = eccodes.codes_grib_new_from_file(f)
@@ -57,8 +68,7 @@ def grib_point_messages(path, lat=config.LAT, lon=config.LON):
                     except Exception:
                         return default
 
-                near = eccodes.codes_grib_find_nearest(gid, lat, lon)[0]
-                out.append({
+                meta = {
                     "shortName": g("shortName"),
                     "typeOfLevel": g("typeOfLevel"),
                     "level": g("level"),
@@ -66,13 +76,21 @@ def grib_point_messages(path, lat=config.LAT, lon=config.LON):
                     "endStep": int(g("endStep", 0) or 0),
                     "stepType": g("stepType"),
                     "number": int(g("number", 0) or 0),
-                    "dataDate": g("dataDate"),
-                    "dataTime": g("dataTime"),
-                    "value": float(near["value"]),
-                })
+                }
+                for k, (la, lo) in points.items():
+                    near = eccodes.codes_grib_find_nearest(gid, la, lo, npoints=4)
+                    # en el mar puede tocar un punto de tierra sin dato: usar el más cercano válido
+                    vals = [n for n in sorted(near, key=lambda n: n["distance"])
+                            if n["value"] is not None and abs(n["value"]) < 9e20]
+                    if vals:
+                        out[k].append({**meta, "value": float(vals[0]["value"])})
             finally:
                 eccodes.codes_release(gid)
     return out
+
+
+def grib_point_messages(path, lat=config.LAT, lon=config.LON):
+    return grib_points(path, {"p": (lat, lon)})["p"]
 
 
 # ---------------------------------------------------------------- series
@@ -126,8 +144,10 @@ def to_hourly(init: datetime, inst: dict, precip_intervals, horizon=config.HORIZ
     for c in COLUMNS:
         if c not in df:
             df[c] = np.nan
-    df = df.dropna(subset=["t2m"], how="all") if "t2m" in df else df
-    return df[["valid", "lead_h"] + COLUMNS].reset_index(drop=True)
+    extra = [c for c in MARINE if c in df and df[c].notna().any()]
+    key = "t2m" if df["t2m"].notna().any() else (extra[0] if extra else "t2m")
+    df = df.dropna(subset=[key], how="all")
+    return df[["valid", "lead_h"] + COLUMNS + extra].reset_index(drop=True)
 
 
 def messages_to_frames(msgs, init, tp_to_mm=1.0, horizon=config.HORIZON_H):
@@ -158,6 +178,14 @@ def messages_to_frames(msgs, init, tp_to_mm=1.0, horizon=config.HORIZON_H):
                 inst["cape"][step] = val
             elif sn in ("msl", "prmsl"):
                 inst["mslp"][step] = val / 100
+            elif sn in ("t", "skt") and m.get("typeOfLevel") == "surface":
+                inst["sst"][step] = val - 273.15
+            elif sn in ("swh", "htsgw"):
+                inst["olas"][step] = val
+            elif sn in ("perpw", "mwp", "pp1d"):
+                inst["periodo"][step] = val
+            elif sn in ("dirpw", "mwd"):
+                inst["dir_olas"][step] = val
             elif sn == "tp":
                 tp.append((m["startStep"], step, val * tp_to_mm))
         if inst.get("tcc") and max(inst["tcc"].values()) <= 1.0001:
@@ -166,7 +194,7 @@ def messages_to_frames(msgs, init, tp_to_mm=1.0, horizon=config.HORIZON_H):
             # interpolamos u y v (no la dirección) para no romper el giro del viento
             inst["u10"][step] = u[step]
             inst["v10"][step] = v[step]
-        if not inst.get("t2m"):
+        if not inst.get("t2m") and not inst.get("olas"):
             continue
         df = to_hourly(init, {k: d for k, d in inst.items()}, deaccumulate(tp) if tp else [], horizon)
         # to_hourly sólo conserva COLUMNS: recalculamos viento desde u/v

@@ -101,3 +101,9 @@ def load_obs():
     df = pd.read_csv(config.OBS_CSV)
     df["time"] = pd.to_datetime(df["time"], utc=True)
     return df
+
+
+def empty():
+    df = pd.DataFrame(columns=OBS_COLS)
+    df["time"] = pd.to_datetime(df["time"], utc=True)
+    return df

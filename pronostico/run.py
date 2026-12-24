@@ -18,12 +18,12 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
 
 from . import config, engine, store
 from .common import utcnow
-from .sources import ecmwf, gefs, gfs, obs, smn_wrf
+from .sources import ecmwf, gefs, gfs, gfswave, obs, smn_wrf
 
-TOTAL_BUDGET_S = 28 * 60      # tiempo total para bajar modelos
+TOTAL_BUDGET_S = 32 * 60      # tiempo total para bajar modelos
 SOURCE_BUDGET_S = {           # máximo por fuente
     "gfs": 8 * 60, "ecmwf_ifs": 8 * 60, "ecmwf_aifs": 6 * 60,
-    "gefs": 8 * 60, "smn_wrf": 8 * 60,
+    "gefs": 8 * 60, "smn_wrf": 8 * 60, "gfswave": 4 * 60,
 }
 _pool = ThreadPoolExecutor(1)
 _t_start = time.time()
@@ -82,19 +82,41 @@ def _try_model(st, key, candidates, available, fetch, save):
             log(f"[{key}] error con {tag}:\n{traceback.format_exc()}")
 
 
+def _save_points(model):
+    """Guarda {punto: DataFrame}: 'bb', 'mh' y los puntos de mar ('mh_mar')."""
+    def save(init, data):
+        for k, df in data.items():
+            if k.endswith("_mar"):
+                loc = k[:-4]
+                if "sst" in df:
+                    store.save_run(f"mar@{loc}", init, df)
+            else:
+                store.save_run(config.model_key(model, k), init, df)
+    return save
+
+
+def _save_gefs(init, data):
+    for loc, frames in data.items():
+        store.save_ensemble(config.model_key("gefs", loc), init, frames)
+
+
+def _save_waves(init, data):
+    for k, df in data.items():
+        store.save_run(f"olas@{k[:-4]}", init, df)
+
+
 def update_models(now, st):
     # primero lo liviano y confiable, el WRF (archivos pesados) al final
-    _try_model(st, "gfs", gfs.candidate_inits(now), gfs.is_available,
-               gfs.fetch, lambda i, d: store.save_run("gfs", i, d))
+    _try_model(st, "gfs", gfs.candidate_inits(now), gfs.is_available, gfs.fetch, _save_points("gfs"))
     for m in ("ecmwf_ifs", "ecmwf_aifs"):
         _try_model(st, m, ecmwf.candidate_inits(m, now),
                    lambda i, m=m: ecmwf.is_available(m, i),
-                   lambda i, m=m: ecmwf.fetch(m, i),
-                   lambda i, d, m=m: store.save_run(m, i, d))
-    _try_model(st, "gefs", gefs.candidate_inits(now), gefs.is_available,
-               gefs.fetch, lambda i, d: store.save_ensemble("gefs", i, d))
+                   lambda i, m=m: ecmwf.fetch(m, i), _save_points(m))
+    _try_model(st, "gefs", gefs.candidate_inits(now), gefs.is_available, gefs.fetch, _save_gefs)
+    _try_model(st, "gfswave", gfswave.candidate_inits(now), gfswave.is_available,
+               gfswave.fetch, _save_waves)
     _try_model(st, "smn_wrf", smn_wrf.candidate_inits(now), smn_wrf.is_available,
-               smn_wrf.fetch, lambda i, d: store.save_run("smn_wrf", i, d))
+               smn_wrf.fetch, _save_points("smn_wrf"))
 
 
 def main():
@@ -106,10 +128,10 @@ def main():
     from datetime import datetime, timezone
     now = (datetime.fromisoformat(a.ahora).replace(tzinfo=timezone.utc) if a.ahora else utcnow())
     st = store.load_state()
-    if st.get("version", 1) < 2:
-        # v2 corrige las unidades de lluvia del AIFS: rehacer esa corrida
-        st["done"].pop("ecmwf_aifs", None)
-        st["version"] = 2
+    if st.get("version", 1) < 3:
+        # v3 suma Monte Hermoso y el mar: rehacer las últimas corridas de todo
+        st["done"] = {}
+        st["version"] = 3
 
     if a.solo_pronostico:
         o = obs.load_obs()
@@ -124,11 +146,19 @@ def main():
         store.prune_runs()
         store.save_state(st)
 
-    out = engine.build(now, o)
     config.OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    config.OUT_JSON.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
-    log(f"Pronóstico emitido {out['emitido_local']} con "
-        f"{', '.join(x['id'] for x in out['metodo']['modelos'])}")
+    for loc, L in config.LOCATIONS.items():
+        try:
+            out = engine.build(now, o if L["obs"] else obs.empty(), loc)
+        except Exception:
+            log(f"[{loc}] no pude armar el pronóstico:\n{traceback.format_exc()}")
+            if loc == "bb":
+                raise
+            continue
+        (config.OUT_JSON.parent / L["json"]).write_text(
+            json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+        log(f"[{loc}] pronóstico emitido {out['emitido_local']} con "
+            f"{', '.join(x['id'] for x in out['metodo']['modelos'])}")
 
 
 if __name__ == "__main__":

@@ -17,6 +17,27 @@ PLACE = "Bahía Blanca"
 STATION_ICAO = "SAZB"
 SMN_STATION_NAME = "BAHIA BLANCA AERO"
 
+# Localidades. "bb" usa las observaciones del aeropuerto; "mh" (Monte Hermoso)
+# no tiene estación con datos abiertos en tiempo real: va sólo con modelos.
+LOCATIONS = {
+    "bb": {"nombre": "Bahía Blanca", "lat": LAT, "lon": LON, "obs": True,
+           "json": "forecast.json", "playa": False},
+    "mh": {"nombre": "Monte Hermoso", "lat": -38.985, "lon": -61.295, "obs": False,
+           "json": "forecast-mh.json", "playa": True,
+           # punto en el mar, frente a la playa, para olas y temperatura del agua
+           "mar": (-39.25, -61.25)},
+}
+
+
+def model_key(model, loc):
+    """Nombre de carpeta para las corridas de cada modelo en cada localidad."""
+    return model if loc == "bb" else f"{model}@{loc}"
+
+
+def issued_dir(loc):
+    return ISSUED if loc == "bb" else DATA / f"issued_{loc}"
+
+
 TZ = timezone(timedelta(hours=-3))  # Argentina, sin horario de verano
 HORIZON_H = 120                     # 5 días hora por hora
 
@@ -64,4 +85,28 @@ PATIO = {
     "rafaga_max": 40.0,    # km/h de ráfaga máxima entre 20 y 24 h
     "margen_t": 2.0,       # hasta 2° por debajo cuenta como "justo"
     "margen_v": 8.0,       # hasta 8 km/h por encima cuenta como "justo"
+}
+
+# Resto de las actividades — umbrales (primer valor = "ok", segundo = "justo")
+ACTIVIDADES = {
+    "mar": {
+        "aire_ok": 26.0, "aire_justo": 23.0,     # °C máxima de la tarde
+        "agua_ok": 20.0, "agua_justo": 17.0,     # °C del mar
+        "olas_ok": 0.8, "olas_justo": 1.3,       # metros de altura significativa
+        "viento_ok": 22.0, "viento_justo": 32.0, # km/h
+        "prob_ok": 20, "prob_justo": 40,         # % de lluvia
+        # en Monte Hermoso el mar está al sur: viento del sudeste al sudoeste viene del mar
+        "mar_desde": 100, "mar_hasta": 260,
+        "aguaviva_sst_medio": 18.0, "aguaviva_sst_alto": 20.0,
+    },
+    "tejo": {
+        "viento_ok": 20.0, "viento_justo": 30.0,
+        "prob_ok": 20, "prob_justo": 40,
+        "calor_min": 18.0, "calor_max": 30.0,    # sensación térmica cómoda
+    },
+    "sol": {  # amanecer y atardecer
+        "despejado": 20, "colores": 70, "tapado": 90,  # % de nubes
+        "prob_ok": 20, "prob_justo": 40,
+        "viento_ok": 25.0, "viento_justo": 35.0,
+    },
 }
