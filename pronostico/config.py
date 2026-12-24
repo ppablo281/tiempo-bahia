@@ -115,3 +115,10 @@ ACTIVIDADES = {
         "viento_ok": 25.0, "viento_justo": 35.0,
     },
 }
+
+# Reportes de aguavivas: URL del CSV publicado de la planilla del formulario de
+# Google (vacío = botón apagado). Ver README, sección "Botón Vi aguavivas".
+AGUAVIVAS_CSV = ""
+
+# Plazos para "Cómo me viene yendo" (horas de anticipación)
+PLAZOS = [(1, 6, "6 h"), (7, 24, "1 día"), (25, 48, "2 días"), (49, 72, "3 días"), (73, 120, "4 y 5 días")]

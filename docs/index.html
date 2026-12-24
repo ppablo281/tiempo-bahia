@@ -95,6 +95,31 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .pie{margin-top:48px;color:var(--suave);font-size:.82rem;line-height:1.55;max-width:62ch}
 .error{border-left:3px solid var(--alerta);padding:10px 14px;margin-top:30px}
 
+/* alertas SMN */
+.alerta{display:block;margin:14px 0 0;border-radius:12px;padding:12px 14px;border:1.5px solid}
+.alerta[data-n="amarillo"]{background:#FFF6D6;border-color:#E2B320}
+.alerta[data-n="naranja"]{background:#FFE7D2;border-color:#E07A1F}
+.alerta[data-n="rojo"]{background:#FDDCD8;border-color:#C9302C}
+.alerta summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:flex-start}
+.alerta summary::-webkit-details-marker{display:none}
+.alerta .pill{flex:none;font-size:.75rem;font-weight:800;padding:3px 9px;border-radius:999px;color:#fff}
+.alerta[data-n="amarillo"] .pill{background:#B98A00}.alerta[data-n="naranja"] .pill{background:#C8610C}.alerta[data-n="rojo"] .pill{background:#B3261E}
+.alerta b{display:block;font-size:.95rem;line-height:1.3}
+.alerta small{color:var(--suave);font-size:.8rem}
+.alerta p{margin:8px 0 0;font-size:.88rem;line-height:1.45}
+/* aguavivas */
+.vi{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.vi button{all:unset;cursor:pointer;padding:9px 14px;border-radius:999px;font-weight:700;font-size:.88rem;border:1.5px solid var(--texto)}
+.vi button.prim{background:var(--texto);color:#fff}
+.vi button:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.vi span{font-size:.85rem;color:var(--suave)}
+/* verificación por plazo */
+.plazos{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums;margin-top:6px}
+.plazos th{font-weight:500;color:var(--suave);font-size:.75rem;text-align:right;padding:4px 4px}
+.plazos th:first-child,.plazos td:first-child{text-align:left}
+.plazos td{padding:7px 4px;border-top:1px solid var(--grilla-suave);text-align:right}
+.plazos td.mejor{font-weight:800;color:var(--ok)}
+.plazos td.yo{font-weight:700}
 /* ciudades */
 .ciudades{display:inline-flex;background:#DCE4DD;border-radius:999px;padding:3px;gap:2px}
 .ciudades button{all:unset;cursor:pointer;padding:7px 14px;border-radius:999px;font-weight:600;font-size:.92rem;color:var(--suave)}
@@ -377,7 +402,7 @@ function pintarAct() {
       <div class="horas-sel" role="group" aria-label="Elegir hora">
         ${d.horas.map(x => `<button class="hsel" data-h="${x.hora}" aria-pressed="${x.hora === SEL.hora}" title="${esc(x.veredicto)}">${x.hora} h<i data-n="${x.nivel}"></i></button>`).join("")}
       </div>` : ""}
-      ${a.id === "mar" ? `<p class="aclara">Aguavivas: no existe un pronóstico oficial; es una estimación con la temperatura del agua y el viento del mar.</p>` : ""}
+      ${a.id === "mar" ? `${viHTML(F)}<p class="aclara">Aguavivas: no hay un pronóstico oficial. Si alguien las vio en las últimas 24 h, se muestra eso; si no, es una estimación con la temperatura del agua y el viento del mar.</p>` : ""}
     </div>`;
   for (const sel of [".chip[aria-pressed=true]", ".hsel[aria-pressed=true]", ".dsel[aria-pressed=true]"]) {
     const b = el.querySelector(sel), row = b && b.parentElement;
@@ -386,6 +411,61 @@ function pintarAct() {
   el.querySelectorAll(".chip").forEach(b => b.onclick = () => { SEL.act = b.dataset.act; pintarAct(); });
   el.querySelectorAll(".hsel").forEach(b => b.onclick = () => { SEL.hora = +b.dataset.h; pintarAct(); });
   el.querySelectorAll(".dsel").forEach(b => b.onclick = () => { SEL.fecha = b.dataset.f; pintarAct(); });
+  bindVi();
+}
+
+/* ---------- alertas del SMN ---------- */
+const NIVEL_TXT = { amarillo: "Alerta amarilla", naranja: "Alerta naranja", rojo: "Alerta roja" };
+function hastaTxt(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  return "Vigente hasta el " + fmt(d.toISOString(), { weekday: "long", day: "numeric" }) + " a las " + fmt(d.toISOString(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) + " h";
+}
+function alertasHTML(F) {
+  const A = F.alertas || [];
+  return A.map(a => `<details class="alerta" data-n="${esc(a.nivel)}">
+    <summary><span class="pill">${NIVEL_TXT[a.nivel] || "Aviso"}</span>
+      <span><b>${esc(a.titulo)}</b><small>${esc(hastaTxt(a.hasta))}. Fuente: Servicio Meteorológico Nacional.</small></span></summary>
+    ${a.descripcion ? `<p>${esc(a.descripcion)}</p>` : ""}
+  </details>`).join("");
+}
+
+/* ---------- botón "Vi aguavivas" ---------- */
+// Formulario de Google (ver README). Mientras url esté vacío, el botón no aparece.
+const AGUAVIVAS_FORM = { url: "", lugar: "", cantidad: "" };
+function viHTML(F) {
+  if (!AGUAVIVAS_FORM.url || F.loc !== "mh") return "";
+  let ultimo = 0;
+  try { ultimo = +localStorage.getItem("vi_aguavivas") || 0; } catch (e) {}
+  if (Date.now() - ultimo < 2 * 3600e3)
+    return `<div class="vi"><span>Gracias por avisar. Tu reporte entra en el próximo pronóstico.</span></div>`;
+  return `<div class="vi" id="vi"><button class="prim" data-vi="abrir">Vi aguavivas hoy</button></div>`;
+}
+async function mandarVi(cantidad) {
+  const body = new URLSearchParams();
+  body.set(AGUAVIVAS_FORM.lugar, "Monte Hermoso");
+  body.set(AGUAVIVAS_FORM.cantidad, cantidad);
+  try {
+    await fetch(AGUAVIVAS_FORM.url, { method: "POST", mode: "no-cors", body });
+    try { localStorage.setItem("vi_aguavivas", String(Date.now())); } catch (e) {}
+    $("#vi").innerHTML = `<span>Gracias por avisar. Tu reporte entra en el próximo pronóstico, en menos de una hora.</span>`;
+  } catch (e) {
+    $("#vi").innerHTML = `<span>No se pudo enviar. Revisá la conexión y probá de nuevo.</span>`;
+  }
+}
+function bindVi() {
+  const el = $("#vi");
+  if (!el) return;
+  el.onclick = ev => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.vi === "abrir") {
+      el.innerHTML = `<span>¿Cuántas?</span><button data-vi="Pocas">Pocas</button><button class="prim" data-vi="Muchas">Muchas</button>`;
+    } else {
+      mandarVi(b.dataset.vi);
+    }
+  };
 }
 
 /* ---------- render ---------- */
@@ -431,6 +511,8 @@ function render(F) {
     </div>
     <span class="emitido">Pronóstico de las ${F.emitido_local.split(" ")[1]} h</span>
   </header>
+
+  ${alertasHTML(F)}
 
   <section class="act" id="act" aria-label="¿Qué hacemos?"></section>
 
@@ -501,6 +583,19 @@ function render(F) {
     <div><b>${v.ayer.dije_min}° / ${v.ayer.fue_min}°</b><span>Mínima de ayer: dije / fue</span></div>
     <div><b>${v.ayer.dije_lluvia ?? "–"}% / ${v.ayer.llovio ? "llovió" : "no llovió"}</b><span>Lluvia de ayer</span></div>
   </div>` : ""}
+  ${(v.por_plazo || []).length ? (() => {
+    const ks = ["mio", ...F.metodo.modelos.filter(m => m.id !== "gefs").map(m => m.id)];
+    const corto = { mio: "Mío", smn_wrf: "SMN", ecmwf_ifs: "IFS", ecmwf_aifs: "AIFS", gfs: "GFS" };
+    return `<p class="nota" style="margin-top:16px">Error promedio de temperatura según cuánto antes lo pronostiqué:</p>
+    <table class="plazos"><thead><tr><th>Anticipación</th>${ks.map(k => `<th>${corto[k] || k}</th>`).join("")}</tr></thead><tbody>
+    ${v.por_plazo.map(f => {
+      const vals = ks.map(k => f[k]).filter(x => x != null);
+      const min = Math.min(...vals);
+      return `<tr><td>${esc(f.plazo)}</td>${ks.map(k => f[k] == null ? "<td>–</td>" :
+        `<td class="${f[k] === min ? "mejor" : ""} ${k === "mio" ? "yo" : ""}">${f[k].toFixed(1)}°</td>`).join("")}</tr>`;
+    }).join("")}
+    </tbody></table>`;
+  })() : ""}
   ${v.acierto_lluvia_dias != null ? `<p class="nota" style="margin-top:14px">Días en que acerté si llovía o no: ${v.acierto_lluvia_dias}%.</p>` : ""}
 
   <p class="pie">Datos: SMN Argentina (WRF, CC BY 2.5 AR), ECMWF (IFS y AIFS, CC BY 4.0), NOAA (GFS y GEFS) y reportes METAR de la estación Bahía Blanca Aero. Se actualiza cada hora. Es un pronóstico casero: ante alertas, seguí al SMN.</p>`;

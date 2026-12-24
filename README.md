@@ -52,3 +52,14 @@ Todo está en `pronostico/config.py`: el punto de pronóstico, el horizonte, los
 ## Licencias de los datos
 
 SMN Argentina (CC BY 2.5 AR), ECMWF (CC BY 4.0, "Generado con datos de ECMWF"), NOAA (dominio público), METAR (dominio público). Es un pronóstico casero: ante alertas, seguí al SMN.
+
+## Alertas del SMN
+
+Cada corrida lee el feed oficial de alertas del SMN (formato CAP, https://ssl.smn.gob.ar/CAP/AR.php,
+licencia CC BY 4.0) y muestra arriba de todo las que tocan Bahía Blanca o Monte Hermoso (Coronel Rosales).
+
+## Botón "Vi aguavivas"
+
+1. En Google Forms creá un formulario con dos preguntas de opción múltiple: **Lugar** (Monte Hermoso) y **Cantidad** (Pocas, Muchas).
+2. En la pestaña Respuestas, vinculalo a una planilla. En la planilla: Archivo → Compartir → Publicar en la web → la hoja de respuestas como **CSV**. Esa URL va en `AGUAVIVAS_CSV` (pronostico/config.py).
+3. En el formulario, "Obtener vínculo prellenado": de ese link salen la dirección del formulario y los `entry.NNN` de cada pregunta. Van en `AGUAVIVAS_FORM` (docs/index.html), con la URL terminada en `/formResponse`.

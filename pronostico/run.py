@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
 
 from . import config, engine, store
 from .common import utcnow
-from .sources import ecmwf, gefs, gfs, gfswave, obs, smn_wrf
+from .sources import alertas, ecmwf, gefs, gfs, gfswave, obs, reportes, smn_wrf
 
 TOTAL_BUDGET_S = 32 * 60      # tiempo total para bajar modelos
 SOURCE_BUDGET_S = {           # máximo por fuente
@@ -142,6 +142,17 @@ def main():
         except Exception as e:
             log(f"[obs] falló: {e}")
             o = obs.load_obs()
+        try:
+            res = _with_timeout(alertas.fetch, 90, now)
+            alertas.guardar(res)
+            log(f"[alertas] " + ", ".join(f"{k}: {len(v)}" for k, v in res.items()))
+        except Exception as e:
+            log(f"[alertas] falló: {e}")
+        try:
+            r = _with_timeout(reportes.fetch, 30, now)
+            log(f"[aguavivas] {len(r)} reportes recientes")
+        except Exception as e:
+            log(f"[aguavivas] falló: {e}")
         update_models(now, st)
         store.prune_runs()
         store.save_state(st)

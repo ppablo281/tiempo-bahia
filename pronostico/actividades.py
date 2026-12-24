@@ -101,8 +101,21 @@ def patio(g, prev):
 HORARIOS = {"mar": range(9, 20), "tejo": range(9, 21), "caminata": range(7, 22)}
 
 
-def _aguavivas(prev, sst):
+REPORTES = []  # reportes de la gente; los carga build()
+
+
+def _aguavivas(prev, sst, hora=None):
     M = A["mar"]
+    # 1) lo que reportó la gente en las 24 h anteriores a esa hora
+    if hora is not None and REPORTES:
+        recientes = [r for r in REPORTES if hora - pd.Timedelta(hours=24) <= r["hora"] <= hora]
+        if recientes:
+            muchas = sum(r["cantidad"] == "muchas" for r in recientes)
+            n = len(recientes)
+            det = f"{n} {'persona vio' if n == 1 else 'personas vieron'} en las últimas 24 h"
+            if muchas or n >= 3:
+                return _cuadro("aguavivas", "Aguavivas", "Hay muchas", det, "no", True)
+            return _cuadro("aguavivas", "Aguavivas", "Hay algunas", det, "justo", True)
     if np.isnan(sst):
         return _cuadro("aguavivas", "Aguavivas", "sin dato", "estimación", "info", True)
     p = prev.tail(24)
@@ -138,7 +151,8 @@ def mar_h(w, prev):
     d = w["wdir"].iloc[0]
     if not pd.isna(d) and M["mar_desde"] <= d <= M["mar_hasta"]:
         vw["det"] += ", viene del mar"
-    cuadros += [vw, _lluvia(w, M["prob_ok"], M["prob_justo"]), _aguavivas(prev, sst)]
+    cuadros += [vw, _lluvia(w, M["prob_ok"], M["prob_justo"]),
+                _aguavivas(prev, sst, w["valid"].iloc[0])]
     return cuadros
 
 
@@ -243,7 +257,9 @@ def _sol(g, hora_txt, act):
     ]
 
 
-def build(fut, days, L, loc):
+def build(fut, days, L, loc, reportes=None):
+    global REPORTES
+    REPORTES = [{**r, "hora": pd.Timestamp(r["hora"])} for r in (reportes or [])]
     h = fut.copy()
     loc_t = h["valid"].dt.tz_convert(config.TZ)
     h["date"], h["hl"] = loc_t.dt.date, loc_t.dt.hour

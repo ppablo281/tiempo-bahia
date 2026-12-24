@@ -263,7 +263,7 @@ def add_marine(fut, loc, now):
 
 def scoreboard(issued, obs, now):
     out = {"dias": config.SKILL_WINDOW_DAYS, "mae_temp": {}, "n": 0, "ayer": None,
-           "acierto_lluvia_dias": None}
+           "acierto_lluvia_dias": None, "por_plazo": []}
     if issued.empty or obs.empty:
         return out
     since = now - pd.Timedelta(days=config.SKILL_WINDOW_DAYS)
@@ -279,6 +279,18 @@ def scoreboard(issued, obs, now):
             e = (d[c] - d["obs"]).dropna()
             if len(e) >= 24:
                 out["mae_temp"][k] = round(float(e.abs().mean()), 2)
+    # error por plazo de anticipación: ¿cuánto empeora con los días?
+    dp = issued[issued["valid"] >= since].merge(
+        obs[["time", "t2m"]].rename(columns={"time": "valid", "t2m": "obs"}), on="valid")
+    for a, b, nombre in config.PLAZOS:
+        sub = dp[dp["lead_h"].between(a, b)]
+        fila = {"plazo": nombre, "n": int(sub["obs"].notna().sum())}
+        for k, c in cols.items():
+            if c in sub:
+                e = (sub[c] - sub["obs"]).dropna()
+                fila[k] = round(float(e.abs().mean()), 1) if len(e) >= 12 else None
+        if fila["n"] >= 12:
+            out["por_plazo"].append(fila)
     # lluvia por día: ¿dije >= 50% y llovió (o al revés)?
     d["date"] = d["valid"].dt.tz_convert(config.TZ).dt.date
     if "pop" in d:
@@ -412,7 +424,10 @@ def build(now, obs, loc="bb"):
 
     days = daily(fut, ens, obs, issue, weights, L)
     fut = add_marine(fut, loc, now)
-    acts = actividades.build(fut, days, L, loc)
+    from .sources import alertas as _alertas, reportes as _reportes
+    rep = _reportes.cargar(loc)
+    acts = actividades.build(fut, days, L, loc, rep)
+    avisos = _alertas.cargar().get(loc, [])
 
     def rnd(x, n=0):
         return None if pd.isna(x) else (round(float(x), n) if n else int(round(float(x))))
@@ -452,5 +467,7 @@ def build(now, obs, loc="bb"):
         },
         "verificacion": sb,
         "actividades": acts,
+        "alertas": avisos,
+        "aguavivas_reportes": {"ultimas_24h": sum(1 for r in rep if now - r["hora"] <= timedelta(hours=24))},
         "condiciones": {k: v[0] for k, v in COND.items()},
     }

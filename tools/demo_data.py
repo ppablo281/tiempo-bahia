@@ -65,7 +65,7 @@ def main():
     ap.add_argument("--dias", type=int, default=30)
     ap.add_argument("--hasta", default=None)
     a = ap.parse_args()
-    for p in (config.RUNS, config.ISSUED):
+    for p in (config.RUNS, config.ISSUED, config.issued_dir("mh")):
         shutil.rmtree(p, ignore_errors=True)
     config.OBS_CSV.unlink(missing_ok=True)
 
@@ -75,6 +75,10 @@ def main():
     start -= timedelta(hours=start.hour % config.ISSUE_ARCHIVE_EVERY_H)
     hours = pd.date_range(start - timedelta(days=1), end + timedelta(days=6), freq="h", tz="UTC")
     T = truth(hours)
+    TM = T.copy()  # Monte Hermoso: un poco más fresco y ventoso
+    TM["t2m"] -= 2.5
+    TM["td2m"] = np.minimum(TM["td2m"] + 2, TM["t2m"] - 0.5)
+    TM["wspd"] *= 1.15
 
     obs = T[T["valid"] <= end].rename(columns={"valid": "time"}).copy()
     obs["t2m"] += rng.normal(0, 0.3, len(obs))
@@ -89,15 +93,24 @@ def main():
     # corridas cada 6 h (WRF hasta 72 h, el resto 120 h)
     init = start - timedelta(hours=12)
     while init <= end:
-        for m in config.PRIOR_WEIGHTS:
-            hz = 72 if m == "smn_wrf" else 120
-            store.save_run(m, init, model_run(T, init, m, hz))
-        members = {}
-        for k in range(config.GEFS_MEMBERS):
-            r = model_run(T, init, "gfs", 120)
-            r["precip"] = np.roll(r["precip"].values, int(rng.integers(-6, 7))) * rng.uniform(0.3, 1.7)
-            members[k] = r
-        store.save_ensemble("gefs", init, members)
+        for loc, TT in (("bb", T), ("mh", TM)):
+            for m in config.PRIOR_WEIGHTS:
+                hz = 72 if m == "smn_wrf" else 120
+                store.save_run(config.model_key(m, loc), init, model_run(TT, init, m, hz))
+            members = {}
+            for k in range(config.GEFS_MEMBERS):
+                r = model_run(TT, init, "gfs", 120)
+                r["precip"] = np.roll(r["precip"].values, int(rng.integers(-6, 7))) * rng.uniform(0.3, 1.7)
+                members[k] = r
+            store.save_ensemble(config.model_key("gefs", loc), init, members)
+        mr = model_run(TM, init, "gfs", 120)
+        mr["sst"] = 19.5 + 0.03 * mr["lead_h"] + rng.normal(0, 0.1, len(mr))
+        store.save_run("mar@mh", init, mr)
+        ol = mr[["valid", "lead_h"]].copy()
+        ol["olas"] = np.clip(0.6 + 0.04 * mr["wspd"] + rng.normal(0, 0.1, len(mr)), 0.2, None)
+        ol["periodo"] = 7 + rng.normal(0, 0.5, len(mr))
+        ol["dir_olas"] = 170 + rng.normal(0, 10, len(mr))
+        store.save_run("olas@mh", init, ol)
         init += timedelta(hours=6)
 
     # simulamos la emisión cada 3 h (la verificación y la corrección aprenden)
@@ -105,11 +118,13 @@ def main():
     while t <= end:
         o = obs[obs["time"] <= t]
         out = engine.build(t + timedelta(minutes=20), o)
+        out_mh = engine.build(t + timedelta(minutes=20), obs.iloc[0:0], "mh")
         t += timedelta(hours=3)
     o = obs.copy()
     o.to_csv(config.OBS_CSV, index=False)
     import json
     config.OUT_JSON.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+    (config.OUT_JSON.parent / "forecast-mh.json").write_text(json.dumps(out_mh, ensure_ascii=False, separators=(",", ":")))
     print("Demo lista:", out["emitido_local"], "| corrección:",
           {k: v["metodo"] for k, v in out["metodo"]["correccion"].items()},
           "| MAE:", out["verificacion"]["mae_temp"])
