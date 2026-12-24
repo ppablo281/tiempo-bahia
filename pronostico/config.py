@@ -96,7 +96,7 @@ ACTIVIDADES = {
         "viento_ok": 22.0, "viento_justo": 32.0, # km/h
         "prob_ok": 20, "prob_justo": 40,         # % de lluvia
         # en Monte Hermoso el mar está al sur: viento del sudeste al sudoeste viene del mar
-        "mar_desde": 100, "mar_hasta": 260,
+        "mar_desde": 113, "mar_hasta": 247,
         "aguaviva_sst_medio": 18.0, "aguaviva_sst_alto": 20.0,
     },
     "tejo": {

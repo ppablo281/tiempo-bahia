@@ -113,7 +113,10 @@ def mar(g, prev):
     if "olas" in w and w["olas"].notna().any():
         hs = float(w["olas"].max())
         per = float(w["periodo"].mean()) if "periodo" in w and w["periodo"].notna().any() else np.nan
-        dol = w["dir_olas"].mean() if "dir_olas" in w else np.nan
+        dol = np.nan
+        if "dir_olas" in w and w["dir_olas"].notna().any():  # promedio circular de ángulos
+            r = np.radians(w["dir_olas"].dropna())
+            dol = (np.degrees(np.arctan2(np.sin(r).mean(), np.cos(r).mean())) + 360) % 360
         det = f"vienen del {_dir_txt(dol)}" + ("" if np.isnan(per) else f", cada {per:.0f} s")
         cuadros.append(_cuadro("olas", "Olas", f"{hs:.1f} m", det, _lvl(hs, M["olas_ok"], M["olas_justo"], False)))
     else:
