@@ -117,6 +117,7 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .rnota{font-size:.8rem;color:var(--suave);margin:8px 0 0;max-width:62ch}
 .rmarca{background:var(--texto);color:#fff;font-weight:700;font-size:.72rem;padding:2px 6px;border-radius:6px;white-space:nowrap;border:0;box-shadow:none}
 .rmarca::before{display:none}
+
 /* tira hora por hora */
 .mejor-txt{margin:2px 0 8px;font-size:.92rem;font-weight:700;color:var(--texto)}
 .mejor-txt b{color:var(--ok)}
@@ -213,6 +214,26 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
   .pluma{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:trazo 1.6s cubic-bezier(.4,.1,.2,1) .15s forwards}
   @keyframes trazo{to{stroke-dashoffset:0}}
 }
+
+/* escala de la gente */
+:root{--e-top:#B8860B;--e-exc:#1E7A4C;--e-mb:#4E9A3C;--e-bueno:#9A8A12;--e-valientes:#C9771A;--e-esperaria:#C2532B;--e-imposible:#8E2420}
+[data-e="top"]{--e:var(--e-top)}[data-e="exc"]{--e:var(--e-exc)}[data-e="mb"]{--e:var(--e-mb)}[data-e="bueno"]{--e:var(--e-bueno)}
+[data-e="valientes"]{--e:var(--e-valientes)}[data-e="esperaria"]{--e:var(--e-esperaria)}[data-e="imposible"]{--e:var(--e-imposible)}
+.tarjeta[data-e]{border-color:var(--e)}
+.tarjeta[data-e] .ver{color:var(--e);margin-bottom:0}
+.frase{margin:2px 0 10px;color:var(--suave);font-size:.95rem}
+.tarjeta[data-e="top"]{background:linear-gradient(160deg,#FFF6D8,var(--papel) 55%);box-shadow:0 0 0 3px #F2D27A66}
+.tarjeta[data-e="top"] .ver::before{content:"🏆 "}
+.hc .b[data-e]{background:var(--e)}
+.hc .q{font-size:.62rem;font-weight:700;line-height:1.1;color:var(--e);margin-top:4px;min-height:1.4em;white-space:normal}
+.hc.ideal{border:2px solid var(--e);background:color-mix(in srgb,var(--e) 13%,var(--papel));transform:translateY(-2px)}
+.hc.ideal .q{color:var(--e)}
+.dsel i[data-e]{background:var(--e)}
+.escala{display:flex;gap:3px;margin:6px 0 12px;flex-wrap:wrap}
+.escala span{font-size:.66rem;padding:2px 6px;border-radius:99px;color:#fff;background:var(--e);opacity:.35}
+.escala span.on{opacity:1;font-weight:700}
+.aviso-mar{margin:0 0 10px;padding:9px 12px;border-radius:12px;background:#FCE7E2;color:#8E2420;font-weight:700;font-size:.92rem}
+.guardavidas{margin:10px 0 0;padding:8px 12px;border-radius:12px;background:#FFF3C4;color:#6B5200;font-size:.88rem;font-weight:600}
 </style>
 </head>
 <body>
@@ -366,6 +387,7 @@ const IC = {
   patio: SVG('<path d="M4 10h16M6 10v9M18 10v9M3 7l9-4 9 4"/><path d="M9 14h6"/>'),
   mar: SVG('<path d="M2.5 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 4 2M2.5 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 4 2"/><circle cx="17" cy="6.5" r="2.5"/>'),
   tejo: SVG('<ellipse cx="12" cy="16" rx="7.5" ry="3"/><path d="M4.5 16v-2.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V16"/><path d="M12 4v6"/>'),
+  mates: SVG('<path d="M7 9h9l-1 9.5a3 3 0 0 1-3 2.5h-1a3 3 0 0 1-3-2.5z"/><path d="M8 9c0-2 1.5-3 3.5-3S15 7 15 9"/><path d="M13.5 6.5L17 2"/>'),
   caminata: SVG('<circle cx="13" cy="4.5" r="1.8"/><path d="M9.5 21l2-6 2.5 2v4M8 11l3-3.5 3.5 1.5 2 3.5M11 7.5l-1.5 6"/>'),
   amanecer: SVG('<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4M9.5 6.5L12 4l2.5 2.5M5 11.5l1.5 1M19 11.5l-1.5 1"/>'),
   atardecer: SVG('<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4M9.5 5.5L12 8l2.5-2.5M5 11.5l1.5 1M19 11.5l-1.5 1"/>'),
@@ -419,25 +441,32 @@ function pintarAct() {
   const mareasTxt = (d.mareas || []).length
     ? `<p class="mareas">Mareas del día: ${d.mareas.map(m => `${m.tipo} a las ${m.hora} (${m.h.toFixed(1).replace(".", ",")} m)`).join(", ")}. Calculadas con el modelo EOT20; alturas como en las tablas del SHN.</p>` : "";
   const mejores = a.por_hora ? (d.mejor
-      ? `<p class="mejor-txt">${d.nivel === "ok" ? "Mejor momento del día" : "Lo menos malo del día"}: <b>★ ${esc(d.mejor)}</b></p>`
+      ? `<p class="mejor-txt">Mejor momento del día: <b>★ ${esc(d.mejor)}</b>${d.escala ? ` (${esc(d.escala.txt.toLowerCase())})` : ""}</p>`
       : `<p class="mejor-txt">Ese día no hay un buen horario.</p>`) : "";
+  const ESC = [["top","De lo mejor del año"],["exc","Excelente"],["mb","Muy bueno"],["bueno","Bueno"],["valientes","Sólo para valientes"],["esperaria","Esperaría"],["imposible","Imposible"]];
+  const e = item.escala;
+  const escala = e ? `<div class="escala" aria-hidden="true">${ESC.map(([k, t]) => `<span data-e="${k}" class="${k === e.id ? "on" : ""}">${t}</span>`).join("")}</div>` : "";
+  const CORTO = { top: "Ideal", exc: "Excelente", mb: "Muy bueno", bueno: "Bueno", valientes: "Valientes", esperaria: "Esperaría", imposible: "No" };
+  const avisoMar = a.id === "mar" && d.aviso ? `<p class="aviso-mar">⚠ ${esc(d.aviso)}</p>` : "";
   const tira = a.por_hora ? `<div class="tira" role="group" aria-label="Elegir hora">
-      ${d.horas.map(x => `<button class="hc ${x.mejor ? "es-mejor" : ""}" data-h="${x.hora}" aria-pressed="${x.hora === SEL.hora}" title="${esc(x.veredicto)}">
+      ${d.horas.map(x => `<button class="hc ${x.mejor ? "es-mejor" : ""} ${x.escala && ["top", "exc"].includes(x.escala.id) ? "ideal" : ""}" data-e="${x.escala ? x.escala.id : ""}" data-h="${x.hora}" aria-pressed="${x.hora === SEL.hora}" title="${esc(x.veredicto)}">
         <span class="h">${x.hora} h</span>${x.cond ? icono(x.cond, x.dia) : ""}
         <span class="t">${x.t != null ? x.t + "°" : "–"}</span><span class="w">${x.v != null ? x.v + " km/h" : ""}</span>
-        <span class="b" data-n="${x.nivel}"></span></button>`).join("")}
+        <span class="b" data-n="${x.nivel}" ${x.escala ? `data-e="${x.escala.id}"` : ""}></span><span class="q">${x.escala ? CORTO[x.escala.id] : ""}${x.aviso ? " ⚠" : ""}</span></button>`).join("")}
     </div>` : "";
   el.innerHTML = `
     <div class="chips" role="group" aria-label="Actividad">
       ${A.map(x => `<button class="chip" data-act="${x.id}" aria-pressed="${x.id === a.id}">${IC[x.id] || ""}${esc(x.nombre)}</button>`).join("")}
     </div>
-    <div class="tarjeta" data-n="${item.nivel}">
+    <div class="tarjeta" data-n="${item.nivel}" ${e ? `data-e="${e.id}"` : ""}>
       <div class="dias-sel arriba" role="group" aria-label="Elegir día">
-        ${a.dias.map(x => `<button class="dsel" data-f="${x.fecha}" aria-pressed="${x.fecha === d.fecha}">${cortoDia(F, x.fecha)}<i data-n="${x.nivel}"></i></button>`).join("")}
+        ${a.dias.map(x => `<button class="dsel" data-f="${x.fecha}" aria-pressed="${x.fecha === d.fecha}">${cortoDia(F, x.fecha)}<i data-n="${x.nivel}" ${x.escala ? `data-e="${x.escala.id}"` : ""}></i></button>`).join("")}
       </div>
       <p class="cuando">${esc(cuandoTxt(F, d.fecha, a.id) + horaTxt)}</p>
       <p class="franja">${esc(a.nombre)}${a.por_hora ? "" : ", " + esc(a.franja)}</p>
       <p class="ver">${esc(item.veredicto)}</p>
+      ${e ? `<p class="frase">${esc(e.frase)}${item.aviso ? " Ojo: hay oleaje fuerte." : ""}</p>` + escala : ""}
+      ${avisoMar}
       ${a.por_hora ? mejores + tira : ""}
       <div class="cuadros ${cs.length === 4 ? "c4" : ""}">
         ${cs.map(c => `<div class="cuadro" data-n="${c.nivel}">
@@ -446,7 +475,7 @@ function pintarAct() {
           <span class="val ${String(c.val).length > 10 ? "largo" : ""}">${esc(c.val)}</span><span class="det">${esc(c.det)}</span></div>`).join("")}
       </div>
       ${mareasTxt}
-      ${a.id === "mar" ? `${viHTML(F)}<p class="aclara">Aguavivas: próximamente, con los reportes de la gente. Por ahora no cuenta para el veredicto.</p>` : ""}
+      ${a.id === "mar" ? `<p class="guardavidas">🛟 Bañate siempre en zonas con guardavidas y respetá las banderas. Las olas no cuentan para la nota: sólo avisamos si el mar viene peligroso.</p>${viHTML(F)}<p class="aclara">Aguavivas: próximamente, con los reportes de la gente. Por ahora no cuenta para el veredicto.</p>` : ""}
     </div>`;
   for (const sel of [".chip[aria-pressed=true]", ".hc[aria-pressed=true]", ".dsel[aria-pressed=true]"]) {
     const b = el.querySelector(sel), row = b && b.parentElement;

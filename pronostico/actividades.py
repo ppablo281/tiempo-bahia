@@ -15,6 +15,7 @@ VEREDICTOS = {
     "patio": ("Noche de patio", "Patio con reparos", "Mejor adentro"),
     "mar": ("Buen momento para meterse", "Se puede, con reparos", "No es momento para meterse"),
     "tejo": ("Buen momento para el tejo", "Tejo con reparos", "Mejor otro momento"),
+    "mates": ("Buen momento para unos mates", "Mates con reparos", "Mejor otro momento"),
     "caminata": ("Lindo para caminar", "Caminata con reparos", "Mejor no caminar ahora"),
     "amanecer": ("Buen amanecer", "Amanecer incierto", "Amanecer tapado"),
     "atardecer": ("Buen atardecer", "Atardecer incierto", "Atardecer tapado"),
@@ -23,6 +24,7 @@ NOMBRES = {
     "patio": ("Comer afuera", "a la noche, de 20 a 24 h"),
     "mar": ("Meterse al mar", "hora por hora, de 9 a 19 h"),
     "tejo": ("Jugar al tejo", "hora por hora, de 9 a 20 h"),
+    "mates": ("Mates en el parque", "hora por hora, de 9 a 21 h"),
     "caminata": ("Caminar por la playa", "hora por hora, de 7 a 21 h"),
     "amanecer": ("Ver el amanecer", "a la salida del sol"),
     "atardecer": ("Ver el atardecer", "a la puesta del sol"),
@@ -51,10 +53,29 @@ def _lvl(x, ok, justo, mayor_es_mejor=True):
         return Nivel("info")
     d = abs(ok - justo) or 1.0
     m = (x - justo) / d if mayor_es_mejor else (justo - x) / d   # 0 en "justo", 1 en "ok"
-    sc = float(np.clip(0.5 + 0.5 * m, 0, 1)) if m < 1 else float(min(1.0, 0.97 + 0.03 * min(m - 1, 1)))
+    # pasado el umbral "ok" el puntaje sigue subiendo despacio: 1 sólo si sobra mucho margen
+    sc = float(np.clip(0.5 + 0.5 * m, 0, 1)) if m < 1 else float(0.94 + 0.06 * min((m - 1) / 2, 1))
     # tolerante: a partir del 80% del camino entre "justo" y "ok" ya cuenta como ok,
     # así 0,81 m de ola no da un veredicto distinto que 0,80 m
     return Nivel("ok" if m >= 0.8 else ("justo" if m >= 0 else "no"), sc)
+
+
+def _banda(x, lo, hi, tol_lo=4.0, tol_hi=4.0):
+    """Nivel para una temperatura cómoda entre lo y hi. Sólo el centro de la banda
+    vale 1 (lo ideal); los bordes valen menos, así "de lo mejor del año" es raro."""
+    if lo <= x <= hi:
+        ancho = hi - lo
+        centro_lo, centro_hi = lo + 0.3 * ancho, hi - 0.3 * ancho
+        if centro_lo <= x <= centro_hi:
+            return Nivel("ok", 1.0)
+        dist = (centro_lo - x) if x < centro_lo else (x - centro_hi)
+        return Nivel("ok", round(1.0 - 0.15 * dist / (0.3 * ancho), 3))
+    if lo - tol_lo <= x < lo:
+        return Nivel("justo", round(0.5 + 0.3 * (x - (lo - tol_lo)) / tol_lo, 3))
+    if hi < x <= hi + tol_hi:
+        return Nivel("justo", round(0.5 + 0.3 * ((hi + tol_hi) - x) / tol_hi, 3))
+    lejos = (lo - tol_lo - x) if x < lo else (x - hi - tol_hi)
+    return Nivel("no", round(max(0.0, 0.4 - 0.08 * lejos), 3))
 
 
 def _cuadro(id_, label, val, det, nivel, blando=False):
@@ -73,6 +94,28 @@ def _veredicto(act, cuadros):
     if all(n == "ok" for n in niveles):
         return ok, "ok"
     return justo, "justo"
+
+
+# Escala para la gente: de "de lo mejor del año" a "imposible". La nota mezcla el
+# promedio de los cuadros con el peor (un solo cuadro malo arruina el plan).
+ESCALA = [  # (nota mínima, id, texto, frase, nivel para los colores de borde)
+    (98, "top", "De lo mejor del año", "Condiciones ideales: no te lo pierdas.", "ok"),
+    (88, "exc", "Excelente", "Está para disfrutarlo de punta a punta.", "ok"),
+    (75, "mb", "Muy bueno", "Muy lindo, con algún detalle menor.", "ok"),
+    (60, "bueno", "Bueno", "Se puede, aunque algo no está perfecto.", "justo"),
+    (45, "valientes", "Sólo para valientes", "Hay cosas en contra: sólo si tenés muchas ganas.", "justo"),
+    (25, "esperaria", "Yo esperaría otro momento", "Va a haber momentos mucho mejores.", "no"),
+    (0, "imposible", "Imposible", "Las condiciones no dan.", "no"),
+]
+
+
+def _escala(cuadros):
+    sc = [max(c["sc"], 0.5) if c["blando"] else c["sc"]
+          for c in cuadros if c["nivel"] != "info" and c.get("sc") is not None]
+    nota = round(100 * (0.4 * sum(sc) / len(sc) + 0.6 * min(sc))) if sc else 0
+    for minimo, id_, txt, frase, nivel in ESCALA:
+        if nota >= minimo:
+            return {"id": id_, "txt": txt, "frase": frase, "nota": nota}, nivel
 
 
 def _lluvia(w, prob_ok, prob_justo):
@@ -113,7 +156,7 @@ def patio(g, prev):
     ]
 
 
-HORARIOS = {"mar": range(9, 20), "tejo": range(9, 21), "caminata": range(7, 22)}
+HORARIOS = {"mar": range(9, 20), "tejo": range(9, 21), "caminata": range(7, 22), "mates": range(9, 22)}
 
 
 REPORTES = []  # reportes de la gente; los carga build()
@@ -157,8 +200,11 @@ def mar_h(w, prev):
                                                        M["agua_ok"], M["agua_justo"])))
     if "olas" in w and not pd.isna(w["olas"].iloc[0]):
         hs = float(w["olas"].iloc[0])
-        cuadros.append(_cuadro("olas", "Olas", f"{hs:.1f} m", f"vienen del {_dir_txt(w['dir_olas'].iloc[0])}",
-                               _lvl(hs, M["olas_ok"], M["olas_justo"], False)))
+        estado = ("Oleaje fuerte" if hs >= M["olas_fuerte"] else
+                  "Mar movido" if hs >= M["olas_movido"] else "Mar tranquilo")
+        cuadros.append(_cuadro("olas", "Olas", estado,
+                               f"{hs:.1f} m mar adentro, del {_dir_txt(w['dir_olas'].iloc[0])}".replace(".", ","),
+                               "info"))
     else:
         cuadros.append(_cuadro("olas", "Olas", "sin dato", "altura de las olas", "info"))
     vw = _viento(w, M["viento_ok"], M["viento_justo"])
@@ -176,12 +222,7 @@ def mar_h(w, prev):
 def tejo_h(w, prev):
     T = A["tejo"]
     sens, t = float(w["feels"].iloc[0]), float(w["t2m"].iloc[0])
-    if T["calor_min"] <= sens <= T["calor_max"]:
-        nc = "ok"
-    elif T["calor_min"] - 3 <= sens <= T["calor_max"] + 4:
-        nc = "justo"
-    else:
-        nc = "no"
+    nc = _banda(sens, T["calor_min"], T["calor_max"], 3, 4)
     ll = _lluvia(w, T["prob_ok"], T["prob_justo"])
     antes = float(prev.tail(6)["precip"].sum()) if len(prev) else 0.0
     if antes >= 1 and ll["nivel"] == "ok":
@@ -190,21 +231,28 @@ def tejo_h(w, prev):
             _cuadro("calor", "Temperatura", f"{round(t)}°", f"sensación {round(sens)}°", nc)]
 
 
+def mates_h(w, prev):
+    C = A["mates"]
+    sens, t = float(w["feels"].iloc[0]), float(w["t2m"].iloc[0])
+    nc = _banda(sens, C["sens_min"], C["sens_max"])
+    ll = _lluvia(w, C["prob_ok"], C["prob_justo"])
+    antes = float(prev.tail(6)["precip"].sum()) if len(prev) else 0.0
+    if antes >= 1 and ll["nivel"] == "ok":
+        ll["nivel"], ll["sc"], ll["det"] = "justo", 0.6, "el pasto puede estar mojado"
+    return [_cuadro("calor", "Temperatura", f"{round(t)}°", f"sensación {round(sens)}°", nc),
+            _viento(w, C["viento_ok"], C["viento_justo"]), ll]
+
+
 def caminata_h(w, prev):
     C = A["caminata"]
     sens, t = float(w["feels"].iloc[0]), float(w["t2m"].iloc[0])
-    if C["sens_min"] <= sens <= C["sens_max"]:
-        nc = "ok"
-    elif C["sens_min"] - 4 <= sens <= C["sens_max"] + 4:
-        nc = "justo"
-    else:
-        nc = "no"
+    nc = _banda(sens, C["sens_min"], C["sens_max"])
     return [_cuadro("calor", "Temperatura", f"{round(t)}°", f"sensación {round(sens)}°", nc),
             _viento(w, C["viento_ok"], C["viento_justo"]),
             _lluvia(w, C["prob_ok"], C["prob_justo"])]
 
 
-POR_HORA = {"mar": mar_h, "tejo": tejo_h, "caminata": caminata_h}
+POR_HORA = {"mar": mar_h, "tejo": tejo_h, "caminata": caminata_h, "mates": mates_h}
 RANGO = {"ok": 2, "justo": 1, "no": 0}
 
 
@@ -214,16 +262,13 @@ def _puntaje(cuadros):
 
 
 def _mejores(horas):
-    """'de 15 a 18 h': el tramo más largo de horas empatadas (±3 puntos) con la mejor."""
+    """'de 15 a 18 h': el tramo más largo de horas empatadas (±3 puntos) con la mejor nota."""
     if not horas:
-        return None, "no"
-    top = max(h["puntaje"] for h in horas)
-    mejor_nivel = max((h["nivel"] for h in horas), key=lambda n: RANGO[n])
-    if mejor_nivel == "no":
-        return None, "no"
-    buenas = [h["hora"] for h in horas if h["puntaje"] >= top - 3 and h["nivel"] == mejor_nivel]
-    if not buenas:
-        buenas = [max(horas, key=lambda h: h["puntaje"])["hora"]]
+        return None, "no", []
+    top = max(h["escala"]["nota"] for h in horas)
+    if top < 45:
+        return None, "no", []
+    buenas = [h["hora"] for h in horas if h["escala"]["nota"] >= top - 3]
     tramos, actual = [], []
     for hh in buenas:
         if actual and hh == actual[-1] + 1:
@@ -233,9 +278,9 @@ def _mejores(horas):
                 tramos.append(actual)
             actual = [hh]
     tramos.append(actual)
-    t = max(tramos, key=len)
+    t = max(tramos, key=lambda tr: (len(tr), -tr[0]))
     txt = f"a las {t[0]} h" if len(t) == 1 else f"de {t[0]} a {t[-1] + 1} h"
-    return txt, mejor_nivel, t
+    return txt, None, t
 
 
 def por_hora(act, h, date, g):
@@ -246,20 +291,30 @@ def por_hora(act, h, date, g):
             continue
         prev = h[h["valid"] < fila["valid"].iloc[0]]
         c = POR_HORA[act](fila, prev)
-        txt, nivel = _veredicto(act, c)
+        esc, nivel = _escala(c)
         r = fila.iloc[0]
-        horas.append({"hora": hh, "veredicto": txt, "nivel": nivel, "puntaje": _puntaje(c),
+        extra = {}
+        if act == "mar":
+            ola = next((x for x in c if x["id"] == "olas"), None)
+            if ola and ola["val"] == "Oleaje fuerte":
+                extra["aviso"] = "Oleaje fuerte: peligroso para bañarse"
+        horas.append({"hora": hh, "veredicto": esc["txt"], "nivel": nivel, "escala": esc, **extra,
+                      "puntaje": esc["nota"],
                       "t": None if pd.isna(r["t2m"]) else round(float(r["t2m"])),
                       "v": None if pd.isna(r["wspd"]) else round(float(r["wspd"])),
                       "cond": r.get("cond"), "dia": bool(r.get("is_day", True)), "cuadros": c})
     if not horas:
         return None
-    res = _mejores(horas)
-    mejor, nivel = res[0], res[1]
-    mejores_h = res[2] if len(res) > 2 else []
+    mejor, _, mejores_h = _mejores(horas)
     for x in horas:
         x["mejor"] = x["hora"] in mejores_h
-    out = {"fecha": date.isoformat(), "nivel": nivel, "mejor": mejor, "horas": horas}
+    best = max(horas, key=lambda x: x["escala"]["nota"])
+    out = {"fecha": date.isoformat(), "nivel": best["nivel"], "escala": best["escala"],
+           "mejor": mejor, "horas": horas}
+    avisos = [x["hora"] for x in horas if x.get("aviso")]
+    if avisos:
+        out["aviso"] = (f"Oleaje fuerte de {avisos[0]} a {avisos[-1] + 1} h: peligroso para bañarse"
+                        if len(avisos) > 1 else f"Oleaje fuerte a las {avisos[0]} h: peligroso para bañarse")
     if MAREAS and act in ("mar", "caminata"):
         out["mareas"] = [{"hora": e["t"].tz_convert(config.TZ).strftime("%H:%M"), "tipo": e["tipo"],
                           "h": e["h"]} for e in MAREAS["extremos"]
@@ -279,7 +334,7 @@ def _sol(g, hora_txt, act):
     if np.isnan(tcc):
         cielo = _cuadro("cielo", "Cielo", "sin dato", "nubosidad", "info")
     elif tcc < S["despejado"]:
-        cielo = _cuadro("cielo", "Cielo", "Despejado", f"{round(tcc)}% de nubes: sol limpio", "ok")
+        cielo = _cuadro("cielo", "Cielo", "Despejado", f"{round(tcc)}% de nubes: sol limpio", Nivel("ok", 0.93))
     elif tcc <= S["colores"]:
         cielo = _cuadro("cielo", "Cielo", "Algunas nubes", f"{round(tcc)}%: pueden dar colores lindos", "ok")
     elif tcc <= S["tapado"]:
@@ -301,7 +356,7 @@ def build(fut, days, L, loc, reportes=None, mareas=None):
     h = fut.copy()
     loc_t = h["valid"].dt.tz_convert(config.TZ)
     h["date"], h["hl"] = loc_t.dt.date, loc_t.dt.hour
-    lista = (["mar", "caminata"] if L.get("playa") else []) + ["patio", "tejo", "amanecer", "atardecer"]
+    lista = (["mar", "caminata", "tejo"] if L.get("playa") else ["mates"]) + ["patio", "amanecer", "atardecer"]
     sol = {d["fecha"]: (d["sol_sale"], d["sol_pone"]) for d in days}
     out = []
     for act in lista:
@@ -323,8 +378,8 @@ def build(fut, days, L, loc, reportes=None, mareas=None):
                 c = _sol(gi, sol[f][0] if act == "amanecer" else sol[f][1], act)
             if not c:
                 continue
-            txt, nivel = _veredicto(act, c)
-            dias.append({"fecha": f, "veredicto": txt, "nivel": nivel, "cuadros": c})
+            esc, nivel = _escala(c)
+            dias.append({"fecha": f, "veredicto": esc["txt"], "nivel": nivel, "escala": esc, "cuadros": c})
         if dias:
             nombre, franja = NOMBRES[act]
             out.append({"id": act, "nombre": nombre, "franja": franja, "por_hora": act in POR_HORA,

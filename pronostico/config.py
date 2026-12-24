@@ -94,7 +94,8 @@ ACTIVIDADES = {
     "mar": {
         "aire_ok": 26.0, "aire_justo": 23.0,     # °C máxima de la tarde
         "agua_ok": 20.0, "agua_justo": 17.0,     # °C del mar
-        "olas_ok": 0.8, "olas_justo": 1.3,       # metros de altura significativa
+        # las olas no cuentan para el veredicto: sólo avisan si el mar está peligroso
+        "olas_movido": 1.0, "olas_fuerte": 1.5,  # metros de altura significativa (mar adentro)
         "viento_ok": 22.0, "viento_justo": 32.0, # km/h
         "prob_ok": 20, "prob_justo": 40,         # % de lluvia
         # en Monte Hermoso el mar está al sur: viento del sudeste al sudoeste viene del mar
@@ -105,6 +106,11 @@ ACTIVIDADES = {
         "viento_ok": 20.0, "viento_justo": 30.0,
         "prob_ok": 20, "prob_justo": 40,
         "calor_min": 18.0, "calor_max": 30.0,    # sensación térmica cómoda
+    },
+    "mates": {   # mates en el parque (Bahía Blanca)
+        "sens_min": 16.0, "sens_max": 28.0,      # sensación térmica cómoda a la sombra
+        "viento_ok": 15.0, "viento_justo": 25.0, # el viento enfría el mate y levanta tierra
+        "prob_ok": 20, "prob_justo": 40,
     },
     "caminata": {
         "sens_min": 12.0, "sens_max": 28.0,      # sensación térmica cómoda para caminar
