@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>El tiempo en Bahía Blanca</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
 <meta name="claude:search" content="App de pronóstico del tiempo hora por hora para Bahía Blanca, armada con modelos numéricos crudos y corregida con observaciones. Muestra la temperatura como un termógrafo de tinta sobre papel cuadriculado, lluvia probable, viento y los próximos días. También muestra el peso de cada modelo y cuánto viene acertando.">
 <meta name="theme-color" content="#E9EEE8">
 <style>
@@ -95,6 +97,26 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .pie{margin-top:48px;color:var(--suave);font-size:.82rem;line-height:1.55;max-width:62ch}
 .error{border-left:3px solid var(--alerta);padding:10px 14px;margin-top:30px}
 
+/* radar */
+.radar{margin:34px 0 0}
+.radar h2{margin:0 0 4px}
+#mapa{height:min(62vh,440px);border-radius:16px;border:1.5px solid var(--grilla);overflow:hidden;background:#dfe6e1;margin-top:10px}
+.leaflet-container{font:inherit}
+.rbarra{display:flex;align-items:center;gap:8px;margin-top:10px}
+.rbtn{all:unset;cursor:pointer;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--papel);border:1.5px solid var(--grilla);flex:none}
+.rbtn.play{background:var(--texto);border-color:var(--texto);color:#fff;width:48px;height:48px}
+.rbtn svg{width:20px;height:20px}
+.rbtn:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.rrange{flex:1;min-width:0;accent-color:var(--tinta);height:28px}
+.rhora{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;gap:10px;flex-wrap:wrap}
+.rhora b{font-size:1.15rem;font-variant-numeric:tabular-nums}
+.rtag{font-size:.78rem;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--texto);color:#fff}
+.rtag.pron{background:transparent;color:var(--tinta);border:1.5px dashed var(--tinta)}
+.rleyenda{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.78rem;color:var(--suave);margin-top:10px}
+.rleyenda i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.rnota{font-size:.8rem;color:var(--suave);margin:8px 0 0;max-width:62ch}
+.rmarca{background:var(--texto);color:#fff;font-weight:700;font-size:.72rem;padding:2px 6px;border-radius:6px;white-space:nowrap;border:0;box-shadow:none}
+.rmarca::before{display:none}
 /* tira hora por hora */
 .mejor-txt{margin:2px 0 8px;font-size:.92rem;font-weight:700;color:var(--texto)}
 .mejor-txt b{color:var(--ok)}
@@ -122,7 +144,9 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .alerta .pill{flex:none;font-size:.75rem;font-weight:800;padding:3px 9px;border-radius:999px;color:#fff}
 .alerta[data-n="amarillo"] .pill{background:#B98A00}.alerta[data-n="naranja"] .pill{background:#C8610C}.alerta[data-n="rojo"] .pill{background:#B3261E}
 .alerta b{display:block;font-size:.95rem;line-height:1.3}
-.alerta small{color:var(--suave);font-size:.8rem}
+.alerta small{color:var(--suave);font-size:.78rem;display:block;margin-top:2px}
+.alerta .cuando-a{display:block;font-weight:700;font-size:.92rem;margin-top:2px}
+.sinalerta{margin:12px 0 0;font-size:.85rem;color:var(--ok);font-weight:600}
 .alerta p{margin:8px 0 0;font-size:.88rem;line-height:1.45}
 /* aguavivas */
 .vi{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -436,19 +460,35 @@ function pintarAct() {
 
 /* ---------- alertas del SMN ---------- */
 const NIVEL_TXT = { amarillo: "Alerta amarilla", naranja: "Alerta naranja", rojo: "Alerta roja" };
-function hastaTxt(iso) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d)) return "";
-  return "Vigente hasta el " + fmt(d.toISOString(), { weekday: "long", day: "numeric" }) + " a las " + fmt(d.toISOString(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) + " h";
+function redondear(d) { const x = new Date(d); if (x.getMinutes() >= 55 || x.getSeconds() >= 55 && x.getMinutes() === 59) x.setMinutes(60, 0, 0); return x; }
+function diaHora(d) {
+  const hoy = isoLocal(new Date()), man = isoLocal(new Date(Date.now() + 864e5)), f = isoLocal(d);
+  const dia = f === hoy ? "hoy" : f === man ? "mañana" : "el " + fmt(d.toISOString(), { weekday: "long", day: "numeric" });
+  const h = +fmt(d.toISOString(), { hour: "2-digit", hourCycle: "h23" }), m = +fmt(d.toISOString(), { minute: "2-digit" });
+  return { dia, hora: m ? `${h}:${String(m).padStart(2, "0")}` : `${h}` };
+}
+function rangoAlerta(a) {
+  const desde = a.desde ? redondear(a.desde) : null, hasta = a.hasta ? redondear(a.hasta) : null;
+  if (!hasta || isNaN(hasta)) return "";
+  const H = diaHora(hasta);
+  if (!desde || isNaN(desde) || desde <= new Date()) return `Rige ahora, hasta ${H.dia} a las ${H.hora} h.`;
+  const D = diaHora(desde);
+  if (D.dia === H.dia) return `Para ${D.dia}, de ${D.hora} a ${H.hora} h.`;
+  return `Desde ${D.dia} a las ${D.hora} h hasta ${H.dia} a las ${H.hora} h.`;
 }
 function alertasHTML(F) {
   const A = F.alertas || [];
-  return A.map(a => `<details class="alerta" data-n="${esc(a.nivel)}">
+  if (!A.length) return `<p class="sinalerta">Sin alertas del Servicio Meteorológico Nacional para ${esc(F.lugar)}.</p>`;
+  return A.map(a => {
+    const fen = a.evento || a.titulo;
+    const titulo = /alerta/i.test(a.titulo) ? a.titulo : `${NIVEL_TXT[a.nivel] || "Alerta"} por ${fen.toLowerCase()}`;
+    return `<details class="alerta" data-n="${esc(a.nivel)}">
     <summary><span class="pill">${NIVEL_TXT[a.nivel] || "Aviso"}</span>
-      <span><b>${esc(a.titulo)}</b><small>${esc(hastaTxt(a.hasta))}. Fuente: Servicio Meteorológico Nacional.</small></span></summary>
+      <span><b>${esc(titulo)}</b><span class="cuando-a">${esc(rangoAlerta(a))}</span>
+      <small>Tocá para ver el detalle. Fuente: Servicio Meteorológico Nacional.</small></span></summary>
     ${a.descripcion ? `<p>${esc(a.descripcion)}</p>` : ""}
-  </details>`).join("");
+  </details>`;
+  }).join("");
 }
 
 /* ---------- botón "Vi aguavivas" ---------- */
@@ -486,6 +526,74 @@ function bindVi() {
       mandarVi(b.dataset.vi);
     }
   };
+}
+
+/* ---------- radar ---------- */
+const RADAR_BASE = window.__RADAR_BASE__ || "https://raw.githubusercontent.com/ppablo281/tiempo-bahia/radar/";
+const ICO_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
+const ICO_PAUSA = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+let R = { mapa: null, capa: null, idx: null, i: 0, timer: null };
+function horaLocal(iso) { return fmt(iso, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); }
+function mostrarFrame(i) {
+  const f = R.idx.frames[i];
+  if (!f) return;
+  R.i = i;
+  R.capa.setUrl(RADAR_BASE + f.img);
+  $("#rrange").value = i;
+  const ult = R.idx.frames.filter(x => x.tipo === "obs").pop();
+  if (f.tipo === "obs") {
+    const hace = Math.round((new Date(ult.t) - new Date(f.t)) / 60000);
+    $("#rtxt").textContent = `${horaLocal(f.t)} h` + (hace ? ` (hace ${hace + Math.round((Date.now() - new Date(ult.t)) / 60000)} min)` : " (última imagen)");
+    $("#rtag").textContent = "Observado"; $("#rtag").className = "rtag";
+  } else {
+    const mas = Math.round((new Date(f.t) - new Date(ult.t)) / 60000);
+    $("#rtxt").textContent = `${horaLocal(f.t)} h`;
+    $("#rtag").textContent = `Pronóstico +${mas} min`; $("#rtag").className = "rtag pron";
+  }
+}
+function pausar() { clearInterval(R.timer); R.timer = null; $("#rplay").innerHTML = ICO_PLAY; $("#rplay").setAttribute("aria-label", "Reproducir"); }
+function reproducir() {
+  if (R.timer) return pausar();
+  $("#rplay").innerHTML = ICO_PAUSA; $("#rplay").setAttribute("aria-label", "Pausar");
+  R.timer = setInterval(() => mostrarFrame((R.i + 1) % R.idx.frames.length), 650);
+}
+async function iniciarRadar(F) {
+  const el = $("#mapa");
+  if (!el) return;
+  if (!window.L) { setTimeout(() => iniciarRadar(F), 300); return; }
+  pausar();
+  if (R.mapa) { R.mapa.remove(); R.mapa = null; }
+  try {
+    const r = await fetch(RADAR_BASE + "index.json?" + Math.floor(Date.now() / 60000), { cache: "no-store" });
+    R.idx = await r.json();
+  } catch (e) {
+    $("#rtxt").textContent = "El radar todavía no está disponible.";
+    $("#rtag").style.display = "none";
+    return;
+  }
+  const b = R.idx.bounds;
+  R.mapa = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.5, attributionControl: true });
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+    maxZoom: 12, subdomains: "abcd",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a> · GOES-19 NOAA'
+  }).addTo(R.mapa);
+  R.capa = L.imageOverlay(RADAR_BASE + R.idx.frames[0].img, b, { opacity: 0.9 }).addTo(R.mapa);
+  const loc = F.localidades || [];
+  [{ n: "Bahía Blanca", c: [-38.72, -62.27] }, { n: "Monte Hermoso", c: [-38.985, -61.295] }].forEach(p =>
+    L.circleMarker(p.c, { radius: 5, color: "#18211E", weight: 2, fillColor: "#fff", fillOpacity: 1 })
+      .bindTooltip(p.n, { permanent: true, direction: "right", className: "rmarca", offset: [6, 0] }).addTo(R.mapa));
+  const centro = F.loc === "mh" ? [-38.985, -61.295] : [-38.72, -62.27];
+  R.mapa.setView(centro, 7.5);
+  R.idx.frames.forEach(f => { const im = new Image(); im.src = RADAR_BASE + f.img; });  // precarga
+  const rg = $("#rrange");
+  rg.max = R.idx.frames.length - 1;
+  rg.oninput = () => { pausar(); mostrarFrame(+rg.value); };
+  $("#rplay").onclick = reproducir;
+  $("#ratras").onclick = () => { pausar(); mostrarFrame(Math.max(0, R.i - 1)); };
+  $("#radel").onclick = () => { pausar(); mostrarFrame(Math.min(R.idx.frames.length - 1, R.i + 1)); };
+  const ultObs = R.idx.frames.map(f => f.tipo).lastIndexOf("obs");
+  mostrarFrame(ultObs);
+  if (!R.idx.lluvia) $("#rnota").textContent = "Por ahora el satélite no está publicando la lluvia estimada: se muestran sólo las nubes. " + $("#rnota").textContent;
 }
 
 /* ---------- render ---------- */
@@ -557,6 +665,28 @@ function render(F) {
   </p>
 
   <p class="texto">${F.texto}</p>
+
+  <section class="radar" aria-label="Radar de lluvia">
+    <h2>Radar de lluvia</h2>
+    <p class="nota">Nubes y lluvia vistas por satélite en la última hora y media, y hacia dónde van en las próximas 2 horas.</p>
+    <div id="mapa" role="img" aria-label="Mapa con nubes y lluvia"></div>
+    <div class="rhora"><b id="rtxt">Cargando…</b><span class="rtag" id="rtag">Observado</span></div>
+    <div class="rbarra">
+      <button class="rbtn" id="ratras" aria-label="Retroceder 10 minutos"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button class="rbtn play" id="rplay" aria-label="Reproducir"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
+      <button class="rbtn" id="radel" aria-label="Adelantar 10 minutos"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <input class="rrange" id="rrange" type="range" min="0" max="0" value="0" aria-label="Momento del radar">
+    </div>
+    <div class="rleyenda">
+      <span><i style="background:rgba(255,255,255,.9);border:1px solid #bbb"></i>Nubes</span>
+      <span><i style="background:rgb(120,200,255)"></i>Lluvia débil</span>
+      <span><i style="background:rgb(40,200,90)"></i>Moderada</span>
+      <span><i style="background:rgb(250,220,40)"></i>Fuerte</span>
+      <span><i style="background:rgb(230,40,40)"></i>Muy fuerte</span>
+      <span><i style="background:rgb(200,40,200)"></i>Tormenta intensa</span>
+    </div>
+    <p class="rnota" id="rnota">Fuente: satélite NOAA GOES-19 (lluvia estimada por infrarrojo, cada 10 minutos). No es un radar en tierra: la lluvia débil de nubes bajas puede no verse. El pronóstico mueve las nubes según cómo se venían moviendo.</p>
+  </section>
 
   <h2>Próximos días</h2>
   <table class="dias">
@@ -639,6 +769,7 @@ async function cargar() {
       await (await fetch(ARCH[LOC] + "?" + Date.now(), { cache: "no-store" })).json();
     render(F);
     pintarAct();
+    iniciarRadar(F);
     document.querySelectorAll(".ciudades button").forEach(b => b.onclick = () => {
       if (b.dataset.loc === LOC) return;
       LOC = b.dataset.loc;
@@ -653,6 +784,7 @@ async function cargar() {
 }
 cargar();
 setInterval(() => { if (!window.__DEMO__ && !document.hidden) cargar(); }, 15 * 60 * 1000);
+setInterval(() => { if (!document.hidden && !R.timer && window.F) iniciarRadar(window.F); }, 10 * 60 * 1000);
 </script>
 </body>
 </html>

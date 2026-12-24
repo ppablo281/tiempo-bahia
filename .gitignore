@@ -2,3 +2,5 @@ data/
 __pycache__/
 *.pyc
 docs/forecast*.json
+radar_out/
+radar_cache/

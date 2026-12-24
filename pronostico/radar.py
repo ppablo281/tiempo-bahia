@@ -1,0 +1,317 @@
+"""Radar satelital: nubes y lluvia estimada del GOES-19 cada 10 minutos, con
+pronóstico de las próximas 2 horas por extrapolación con flujo óptico (OpenCV).
+
+Fuentes (NOAA, bucket público s3://noaa-goes19):
+  - ABI-L2-RRQPEF: lluvia estimada (mm/h), disco completo cada 10 min, 2 km.
+  - ABI-L2-CMIPF banda 13 (10,3 µm): temperatura de brillo de las nubes, de día
+    y de noche. Se usa para dibujar las nubes y para calcular el movimiento.
+
+Corre en un ciclo: cada 10 minutos busca la imagen nueva, recalcula y publica
+las imágenes en la rama "radar" del repo (la app las lee de ahí).
+
+    python -m pronostico.radar --minutos 330
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+import traceback
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+import requests
+
+BUCKET = "https://noaa-goes19.s3.amazonaws.com"
+# zona: Bahía Blanca, Monte Hermoso y lo que viene desde el oeste y el sudoeste
+SUR, NORTE, OESTE, ESTE = -40.6, -37.0, -64.6, -59.4
+ANCHO = 420                     # píxeles de las imágenes (el alto sale de la proyección)
+PASADO = 9                      # cuadros observados (1 h 30 min)
+FUTURO = 12                     # cuadros de pronóstico de 10 min (2 h)
+SALIDA = Path("radar_out")
+MEMORIA = Path("radar_cache")   # cuadros ya procesados (para no rebajarlos)
+
+_s = requests.Session()
+_s.headers["User-Agent"] = "pronostico-bahia-blanca/1.0"
+
+
+def log(m):
+    print(m, flush=True)
+
+
+# ---------------------------------------------------------------- grilla
+def grilla():
+    """Grilla regular en Mercator (para que calce con el mapa web)."""
+    def merc(lat):
+        return np.log(np.tan(np.pi / 4 + np.radians(lat) / 2))
+
+    lons = np.linspace(OESTE, ESTE, ANCHO)
+    y0, y1 = merc(SUR), merc(NORTE)
+    alto = int(round(ANCHO * (y1 - y0) / np.radians(ESTE - OESTE)))
+    ys = np.linspace(y1, y0, alto)                       # de norte a sur
+    lats = np.degrees(2 * np.arctan(np.exp(ys)) - np.pi / 2)
+    return np.meshgrid(lons, lats)
+
+
+def latlon_a_goes(lon, lat, proj):
+    """Fórmula de la grilla fija del GOES (PUG vol. 3): lat/lon -> ángulos x, y (rad)."""
+    req, rpol = proj["semi_major_axis"], proj["semi_minor_axis"]
+    H = proj["perspective_point_height"] + req
+    lon0 = np.radians(proj["longitude_of_projection_origin"])
+    lat, lon = np.radians(lat), np.radians(lon)
+    e2 = (req ** 2 - rpol ** 2) / req ** 2
+    phic = np.arctan((rpol ** 2 / req ** 2) * np.tan(lat))
+    rc = rpol / np.sqrt(1 - e2 * np.cos(phic) ** 2)
+    sx = H - rc * np.cos(phic) * np.cos(lon - lon0)
+    sy = -rc * np.cos(phic) * np.sin(lon - lon0)
+    sz = rc * np.sin(phic)
+    y = np.arctan(sz / sx)
+    x = np.arcsin(-sy / np.sqrt(sx ** 2 + sy ** 2 + sz ** 2))
+    return x, y
+
+
+def recortar(path, var):
+    """Lee un archivo del GOES y devuelve la variable en nuestra grilla."""
+    import xarray as xr
+    with xr.open_dataset(path) as ds:
+        p = ds["goes_imager_projection"].attrs
+        proj = {k: float(np.atleast_1d(p[k])[0]) for k in
+                ("semi_major_axis", "semi_minor_axis", "perspective_point_height",
+                 "longitude_of_projection_origin")}
+        LON, LAT = grilla()
+        gx, gy = latlon_a_goes(LON, LAT, proj)
+        xs, ys = ds["x"].values, ds["y"].values        # radianes; x crece, y decrece
+        fc = (gx - xs[0]) / (xs[1] - xs[0])               # índices (con decimales) de cada punto
+        fr = (gy - ys[0]) / (ys[1] - ys[0])
+        c0, c1 = int(max(np.floor(np.nanmin(fc)) - 2, 0)), int(min(np.ceil(np.nanmax(fc)) + 3, len(xs)))
+        r0, r1 = int(max(np.floor(np.nanmin(fr)) - 2, 0)), int(min(np.ceil(np.nanmax(fr)) + 3, len(ys)))
+        # sólo leemos ese rectángulo, no el disco entero
+        sub = ds[var].isel(x=slice(c0, c1), y=slice(r0, r1)).values.astype("float32")
+    ci = np.clip(np.round(fc - c0).astype(int), 0, sub.shape[1] - 1)
+    ri = np.clip(np.round(fr - r0).astype(int), 0, sub.shape[0] - 1)
+    return sub[ri, ci]
+
+
+# ---------------------------------------------------------------- archivos
+_RE_T = re.compile(r"_s(\d{4})(\d{3})(\d{2})(\d{2})")
+
+
+def _hora_archivo(nombre):
+    m = _RE_T.search(nombre)
+    y, doy, hh, mm = map(int, m.groups())
+    return datetime(y, 1, 1, hh, mm, tzinfo=timezone.utc) + timedelta(days=doy - 1)
+
+
+def listar(producto, desde, banda=None):
+    """Archivos del producto desde una hora dada: [(hora, clave)]."""
+    out = []
+    t = desde.replace(minute=0, second=0, microsecond=0)
+    while t <= datetime.now(timezone.utc):
+        prefijo = f"{producto}/{t:%Y}/{t.timetuple().tm_yday:03d}/{t:%H}/"
+        r = _s.get(f"{BUCKET}/?list-type=2&prefix={prefijo}", timeout=30)
+        for key in re.findall(r"<Key>([^<]+)</Key>", r.text):
+            if banda and f"M6C{banda:02d}_" not in key and f"C{banda:02d}_G" not in key:
+                continue
+            ht = _hora_archivo(key)
+            if ht >= desde:
+                out.append((ht, key))
+        t += timedelta(hours=1)
+    return sorted(out)
+
+
+def bajar(key, dest):
+    with _s.get(f"{BUCKET}/{key}", stream=True, timeout=120) as r:
+        r.raise_for_status()
+        with open(dest, "wb") as f:
+            for c in r.iter_content(1 << 20):
+                f.write(c)
+
+
+def cuadro(hora, keys):
+    """Devuelve (nubes_K, lluvia_mmh) en la grilla para una hora; usa la memoria."""
+    MEMORIA.mkdir(exist_ok=True)
+    cache = MEMORIA / f"{hora:%Y%m%d%H%M}.npz"
+    if cache.exists():
+        z = np.load(cache)
+        return z["nubes"], z["lluvia"]
+    nubes = lluvia = None
+    with tempfile.TemporaryDirectory() as tmp:
+        if keys.get("ir"):
+            p = f"{tmp}/ir.nc"
+            bajar(keys["ir"], p)
+            nubes = recortar(p, "CMI")
+        if keys.get("rr"):
+            p = f"{tmp}/rr.nc"
+            bajar(keys["rr"], p)
+            lluvia = recortar(p, "RRQPE")
+    shape = (nubes if nubes is not None else lluvia).shape
+    nubes = nubes if nubes is not None else np.full(shape, np.nan, "float32")
+    lluvia = lluvia if lluvia is not None else np.full(shape, np.nan, "float32")
+    np.savez_compressed(cache, nubes=nubes, lluvia=lluvia)
+    return nubes, lluvia
+
+
+# ---------------------------------------------------------------- pronóstico
+def movimiento(nubes_hist):
+    """Campo de movimiento (píxeles cada 10 min) con flujo óptico denso (DIS, OpenCV)
+    sobre las nubes de las últimas imágenes, promediado y suavizado."""
+    import cv2
+
+    def a8(t):  # nubes frías = brillantes
+        return np.clip(np.nan_to_num(300.0 - t, nan=0.0) * 3, 0, 255).astype("uint8")
+
+    dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+    flujos = [dis.calc(a8(a), a8(b), None) for a, b in zip(nubes_hist[-4:-1], nubes_hist[-3:])]
+    V = np.median(np.stack(flujos), axis=0)
+    k = max(31, (min(V.shape[:2]) // 6) | 1)              # suavizado fuerte: el viento es parejo
+    V[..., 0] = cv2.GaussianBlur(V[..., 0], (k, k), 0)
+    V[..., 1] = cv2.GaussianBlur(V[..., 1], (k, k), 0)
+    return V
+
+
+def extrapolar(nubes_hist, lluvia_hist, pasos):
+    """Extrapolación semi-lagrangiana: cada punto futuro se toma de donde venía
+    el aire según el campo de movimiento."""
+    import cv2
+    V = movimiento(nubes_hist)
+    h, w = V.shape[:2]
+    gx, gy = np.meshgrid(np.arange(w, dtype="float32"), np.arange(h, dtype="float32"))
+    nub0 = np.nan_to_num(nubes_hist[-1], nan=300.0).astype("float32")
+    ll0 = np.nan_to_num(lluvia_hist[-1], nan=0.0).astype("float32")
+    nub_f, ll_f = [], []
+    for k in range(1, pasos + 1):
+        mx, my = gx - k * V[..., 0], gy - k * V[..., 1]
+        nub_f.append(cv2.remap(nub0, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=300.0))
+        ll_f.append(cv2.remap(ll0, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0.0))
+    vel = float(np.hypot(V[..., 0], V[..., 1]).mean())
+    log(f"[radar] movimiento medio: {vel:.1f} px cada 10 min")
+    return nub_f, ll_f
+
+
+# ---------------------------------------------------------------- imágenes
+ESCALA = [  # mm/h -> color (celeste, verde, amarillo, naranja, rojo, magenta)
+    (0.2, (120, 200, 255)), (1, (40, 150, 255)), (3, (40, 200, 90)),
+    (6, (250, 220, 40)), (12, (250, 140, 30)), (25, (230, 40, 40)), (50, (200, 40, 200)),
+]
+
+
+def png(nubes, lluvia):
+    from PIL import Image
+    h, w = nubes.shape
+    rgba = np.zeros((h, w, 4), "uint8")
+    # nubes: blanco, más opaco cuanto más fría (alta) la nube
+    t = np.nan_to_num(nubes, nan=300.0)
+    a = np.clip((285.0 - t) / (285.0 - 215.0), 0, 1)
+    rgba[..., :3] = 255
+    rgba[..., 3] = (a * 170).astype("uint8")
+    ll = np.nan_to_num(lluvia, nan=0.0)
+    for umbral, color in ESCALA:
+        m = ll >= umbral
+        rgba[m, :3] = color
+        rgba[m, 3] = 215
+    buf = io.BytesIO()
+    Image.fromarray(rgba, "RGBA").save(buf, "PNG")
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------- ciclo
+def una_vez():
+    ahora = datetime.now(timezone.utc)
+    desde = ahora - timedelta(minutes=10 * (PASADO + 2))
+    ir = {t.replace(second=0): k for t, k in listar("ABI-L2-CMIPF", desde, banda=13)}
+    rr = {t.replace(second=0): k for t, k in listar("ABI-L2-RRQPEF", desde)}
+    horas = sorted(set(ir) | set(rr))[-PASADO:]
+    if len(horas) < 3:
+        log(f"[radar] pocas imágenes ({len(horas)}): ir={len(ir)} lluvia={len(rr)}")
+        return False
+    obs = [(h, *cuadro(h, {"ir": ir.get(h), "rr": rr.get(h)})) for h in horas]
+    nubes_hist = [o[1] for o in obs]
+    lluvia_hist = [o[2] for o in obs]
+    try:
+        nub_f, ll_f = extrapolar(nubes_hist, lluvia_hist, FUTURO)
+    except Exception:
+        log(f"[radar] no pude pronosticar:\n{traceback.format_exc()}")
+        nub_f, ll_f = [], []
+
+    if SALIDA.exists():
+        shutil.rmtree(SALIDA)
+    SALIDA.mkdir()
+    frames = []
+    for h, n, l in obs:
+        nombre = f"o_{h:%Y%m%d%H%M}.png"
+        (SALIDA / nombre).write_bytes(png(n, l))
+        frames.append({"t": h.strftime("%Y-%m-%dT%H:%MZ"), "tipo": "obs", "img": nombre})
+    ult = horas[-1]
+    for i in range(len(nub_f)):
+        h = ult + timedelta(minutes=10 * (i + 1))
+        nombre = f"p_{ult:%Y%m%d%H%M}_{i + 1:02d}.png"
+        (SALIDA / nombre).write_bytes(png(nub_f[i], ll_f[i]))
+        frames.append({"t": h.strftime("%Y-%m-%dT%H:%MZ"), "tipo": "pron", "img": nombre})
+    hay_lluvia = bool(rr)
+    (SALIDA / "index.json").write_text(json.dumps({
+        "generado": ahora.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "ultima_imagen": ult.strftime("%Y-%m-%dT%H:%MZ"),
+        "bounds": [[SUR, OESTE], [NORTE, ESTE]],
+        "lluvia": hay_lluvia,
+        "frames": frames,
+        "fuente": "NOAA GOES-19 (lluvia estimada RRQPE y nubes banda 13); pronóstico por flujo óptico",
+    }))
+    # limpiar memoria vieja
+    for p in MEMORIA.glob("*.npz"):
+        if p.stem < (ahora - timedelta(hours=3)).strftime("%Y%m%d%H%M"):
+            p.unlink()
+    log(f"[radar] última imagen {ult:%H:%M}Z, {len(obs)} observadas + {len(nub_f)} pronosticadas"
+        f"{'' if hay_lluvia else ' (sin producto de lluvia: sólo nubes)'}")
+    return True
+
+
+def publicar():
+    """Sube radar_out/ a la rama 'radar' (un solo commit, sin historial)."""
+    token, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+    if not token or not repo:
+        log("[radar] sin GITHUB_TOKEN: no publico (prueba local)")
+        return
+    cmds = [
+        ["git", "init", "-q", "-b", "radar"],
+        ["git", "add", "-A"],
+        ["git", "-c", "user.name=radar-bot", "-c", "user.email=bot@users.noreply.github.com",
+         "commit", "-qm", "radar"],
+        ["git", "push", "-qf", f"https://x-access-token:{token}@github.com/{repo}", "radar"],
+    ]
+    shutil.rmtree(SALIDA / ".git", ignore_errors=True)
+    for c in cmds:
+        subprocess.run(c, cwd=SALIDA, check=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--minutos", type=int, default=0, help="cuánto tiempo seguir en el ciclo")
+    a = ap.parse_args()
+    fin = time.time() + a.minutos * 60
+    ultima = None
+    while True:
+        t0 = time.time()
+        try:
+            if una_vez():
+                idx = json.loads((SALIDA / "index.json").read_text())
+                if idx["ultima_imagen"] != ultima:
+                    publicar()
+                    ultima = idx["ultima_imagen"]
+        except Exception:
+            log(f"[radar] error:\n{traceback.format_exc()}")
+        if time.time() + 120 > fin:
+            break
+        # la imagen nueva del GOES aparece unos minutos después de cada múltiplo de 10
+        espera = max(60, 600 - (time.time() - t0))
+        time.sleep(min(espera, max(0, fin - time.time() - 60)))
+
+
+if __name__ == "__main__":
+    main()

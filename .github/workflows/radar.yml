@@ -1,0 +1,49 @@
+name: Radar satelital
+
+# Ciclo continuo: baja la imagen nueva del GOES-19 cada 10 minutos, calcula el
+# pronóstico de 2 horas y publica las imágenes en la rama "radar".
+# Cada corrida dura ~5 h 30 min y al terminar dispara la siguiente.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "40 * * * *"     # respaldo por si la cadena se corta
+  push:
+    branches: [main]
+    paths: ["pronostico/radar.py", ".github/workflows/radar.yml"]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: radar
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install numpy xarray netCDF4 h5netcdf requests pillow opencv-python-headless
+      - name: Radar en ciclo (cada 10 minutos)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m pronostico.radar --minutos 330
+      - name: Disparar la próxima corrida (si no hay otra esperando)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          esperando=0
+          for st in queued pending waiting requested; do
+            n=$(gh run list --workflow radar.yml --status $st --json databaseId -q length)
+            esperando=$(( esperando + n ))
+          done
+          if [ "$esperando" -gt 0 ]; then echo "Ya hay una en cola"; else gh workflow run radar.yml --ref main; fi
