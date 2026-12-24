@@ -116,24 +116,42 @@ def toca(aviso, loc):
     return any(n in texto for n in AREAS.get(loc, []))
 
 
-def fetch(now=None):
-    """Baja el feed y los mensajes CAP nuevos. Devuelve {loc: [avisos vigentes]}."""
+def fetch(now=None, budget_s=70):
+    """Baja el feed y los mensajes CAP nuevos (los ya leídos quedan en caché).
+    Si se acaba el tiempo, usa lo que alcanzó a bajar. Devuelve {loc: [avisos vigentes]}."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor, wait
+    t0 = time.time()
     now = now or datetime.now(timezone.utc)
     cache = json.loads(CACHE.read_text()) if CACHE.exists() else {}
     rss = ET.fromstring(http_get(FEED))
     links = [(_text(it, "link") or _text(it, "guid")) for it in _find_all(rss, "item")]
     links = [l for l in links if l]
-    nuevo = {}
-    for url in links:
-        if url in cache:
-            nuevo[url] = cache[url]
-            continue
+    nuevo = {u: cache[u] for u in links if u in cache}
+    faltan = [u for u in links if u not in cache]
+    errores = []
+
+    def bajar(u):
         try:
-            nuevo[url] = parse_cap(http_get(url, retries=2))
+            return u, parse_cap(http_get(u, retries=1))
         except Exception as e:
-            print(f"[alertas] no pude leer {url}: {e}", flush=True)
+            errores.append(f"{u}: {e}")
+            return u, None
+
+    ex = ThreadPoolExecutor(8)
+    futs = [ex.submit(bajar, u) for u in faltan]
+    done, _ = wait(futs, timeout=max(5, budget_s - (time.time() - t0)))
+    ex.shutdown(wait=False, cancel_futures=True)
+    for f in done:
+        u, avisos = f.result()
+        if avisos is not None:
+            nuevo[u] = avisos
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(nuevo, ensure_ascii=False))
+    print(f"[alertas] {len(links)} mensajes en el feed, {len(nuevo)} leídos "
+          f"({len(faltan) - len(done)} quedan para la próxima)", flush=True)
+    if errores:
+        print(f"[alertas] {len(errores)} con error, por ejemplo: {errores[0][:200]}", flush=True)
     return filtrar(nuevo, now)
 
 

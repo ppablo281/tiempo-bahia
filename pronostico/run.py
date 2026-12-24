@@ -143,11 +143,11 @@ def main():
             log(f"[obs] falló: {e}")
             o = obs.load_obs()
         try:
-            res = _with_timeout(alertas.fetch, 90, now)
+            res = _with_timeout(alertas.fetch, 100, now)
             alertas.guardar(res)
             log(f"[alertas] " + ", ".join(f"{k}: {len(v)}" for k, v in res.items()))
         except Exception as e:
-            log(f"[alertas] falló: {e}")
+            log(f"[alertas] falló: {type(e).__name__}: {e}")
         try:
             r = _with_timeout(reportes.fetch, 30, now)
             log(f"[aguavivas] {len(r)} reportes recientes")
