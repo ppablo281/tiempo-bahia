@@ -359,6 +359,7 @@ function pintarAct() {
 /* ---------- render ---------- */
 function render(F) {
   window.F = F;
+  document.title = `El tiempo en ${F.lugar}`;
   const a = F.ahora, o = F.observacion, hoy = F.dias[0];
   const demo = window.__DEMO__ ? `<p class="demo">Datos de ejemplo generados para mostrar el diseño. El pronóstico real aparece cuando corre el proceso horario.</p>` : "";
   const medido = o && o.temp != null
