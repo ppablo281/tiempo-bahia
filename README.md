@@ -63,3 +63,10 @@ licencia CC BY 4.0) y muestra arriba de todo las que tocan Bahía Blanca o Monte
 1. En Google Forms creá un formulario con dos preguntas de opción múltiple: **Lugar** (Monte Hermoso) y **Cantidad** (Pocas, Muchas).
 2. En la pestaña Respuestas, vinculalo a una planilla. En la planilla: Archivo → Compartir → Publicar en la web → la hoja de respuestas como **CSV**. Esa URL va en `AGUAVIVAS_CSV` (pronostico/config.py).
 3. En el formulario, "Obtener vínculo prellenado": de ese link salen la dirección del formulario y los `entry.NNN` de cada pregunta. Van en `AGUAVIVAS_FORM` (docs/index.html), con la URL terminada en `/formResponse`.
+
+## Mareas (Monte Hermoso)
+
+Se calculan con el modelo global de mareas EOT20 (DGFI-TUM, CC BY 4.0, https://doi.org/10.17882/79489)
+usando pyTMD. La primera corrida baja EOT20 (~2 GB) y guarda en `data/mareas_mh.json` las mareas de
+los próximos ~400 días; se recalcula sola cuando falta menos de un mes. Las alturas son respecto del
+nivel medio del mar, no del cero de las tablas del SHN.

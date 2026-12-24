@@ -426,7 +426,9 @@ def build(now, obs, loc="bb"):
     fut = add_marine(fut, loc, now)
     from .sources import alertas as _alertas, reportes as _reportes
     rep = _reportes.cargar(loc)
-    acts = actividades.build(fut, days, L, loc, rep)
+    from . import mareas as _mareas
+    marea = _mareas.cargar(loc) if L.get("playa") else None
+    acts = actividades.build(fut, days, L, loc, rep, marea)
     avisos = _alertas.cargar().get(loc, [])
 
     def rnd(x, n=0):
@@ -468,6 +470,7 @@ def build(now, obs, loc="bb"):
         "verificacion": sb,
         "actividades": acts,
         "alertas": avisos,
+        "mareas_fuente": marea["fuente"] if marea else None,
         "aguavivas_reportes": {"ultimas_24h": sum(1 for r in rep if now - r["hora"] <= timedelta(hours=24))},
         "condiciones": {k: v[0] for k, v in COND.items()},
     }

@@ -102,6 +102,27 @@ HORARIOS = {"mar": range(9, 20), "tejo": range(9, 21), "caminata": range(7, 22)}
 
 
 REPORTES = []  # reportes de la gente; los carga build()
+MAREAS = None   # extremos de marea (pleamar/bajamar); los carga build()
+
+
+def _marea(hora):
+    if not MAREAS:
+        return None
+    ext = MAREAS["extremos"]
+    prox = next((e for e in ext if e["t"] > hora), None)
+    prev = next((e for e in reversed(ext) if e["t"] <= hora), None)
+    if not prox:
+        return None
+    hm = lambda e: e["t"].tz_convert(config.TZ).strftime("%H:%M")
+    cerca = min([e for e in (prev, prox) if e], key=lambda e: abs((e["t"] - hora).total_seconds()))
+    if abs((cerca["t"] - hora).total_seconds()) <= 45 * 60:
+        val = "Marea alta" if cerca["tipo"] == "pleamar" else "Marea baja"
+        det = f"{cerca['tipo']} a las {hm(cerca)}"
+    elif prox["tipo"] == "pleamar":
+        val, det = "Subiendo", f"pleamar a las {hm(prox)}"
+    else:
+        val, det = "Bajando", f"bajamar a las {hm(prox)}"
+    return _cuadro("marea", "Marea", val, det, "info")
 
 
 def _aguavivas(prev, sst, hora=None):
@@ -153,6 +174,9 @@ def mar_h(w, prev):
         vw["det"] += ", viene del mar"
     cuadros += [vw, _lluvia(w, M["prob_ok"], M["prob_justo"]),
                 _aguavivas(prev, sst, w["valid"].iloc[0])]
+    m = _marea(w["valid"].iloc[0])
+    if m:
+        cuadros.append(m)
     return cuadros
 
 
@@ -227,7 +251,12 @@ def por_hora(act, h, date, g):
     if not horas:
         return None
     mejor, nivel = _mejores(horas)
-    return {"fecha": date.isoformat(), "nivel": nivel, "mejor": mejor, "horas": horas}
+    out = {"fecha": date.isoformat(), "nivel": nivel, "mejor": mejor, "horas": horas}
+    if MAREAS and act in ("mar", "caminata"):
+        out["mareas"] = [{"hora": e["t"].tz_convert(config.TZ).strftime("%H:%M"), "tipo": e["tipo"],
+                          "h": e["h"]} for e in MAREAS["extremos"]
+                         if e["t"].tz_convert(config.TZ).date() == date]
+    return out
 
 
 def _sol(g, hora_txt, act):
@@ -257,9 +286,10 @@ def _sol(g, hora_txt, act):
     ]
 
 
-def build(fut, days, L, loc, reportes=None):
-    global REPORTES
+def build(fut, days, L, loc, reportes=None, mareas=None):
+    global REPORTES, MAREAS
     REPORTES = [{**r, "hora": pd.Timestamp(r["hora"])} for r in (reportes or [])]
+    MAREAS = mareas
     h = fut.copy()
     loc_t = h["valid"].dt.tz_convert(config.TZ)
     h["date"], h["hl"] = loc_t.dt.date, loc_t.dt.hour

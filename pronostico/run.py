@@ -16,7 +16,7 @@ import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
 
-from . import config, engine, store
+from . import config, engine, mareas, store
 from .common import utcnow
 from .sources import alertas, ecmwf, gefs, gfs, gfswave, obs, reportes, smn_wrf
 
@@ -153,6 +153,11 @@ def main():
             log(f"[aguavivas] {len(r)} reportes recientes")
         except Exception as e:
             log(f"[aguavivas] falló: {e}")
+        if mareas.hace_falta(now):
+            try:
+                _with_timeout(mareas.calcular, 600, now)
+            except Exception as e:
+                log(f"[mareas] falló: {type(e).__name__}: {e}")
         update_models(now, st)
         store.prune_runs()
         store.save_state(st)

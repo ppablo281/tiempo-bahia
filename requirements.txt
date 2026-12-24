@@ -6,3 +6,4 @@ ecmwf-opendata>=0.3
 xarray>=2024.1
 xgboost>=2.0
 netCDF4>=1.6
+pyTMD>=3.1,<4
