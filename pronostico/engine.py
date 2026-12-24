@@ -263,7 +263,7 @@ def add_marine(fut, loc, now):
 
 def scoreboard(issued, obs, now):
     out = {"dias": config.SKILL_WINDOW_DAYS, "mae_temp": {}, "n": 0, "ayer": None,
-           "acierto_lluvia_dias": None, "por_plazo": []}
+           "acierto_lluvia_dias": None, "por_plazo": [], "lluvia_por_plazo": []}
     if issued.empty or obs.empty:
         return out
     since = now - pd.Timedelta(days=config.SKILL_WINDOW_DAYS)
@@ -291,6 +291,25 @@ def scoreboard(issued, obs, now):
                 fila[k] = round(float(e.abs().mean()), 1) if len(e) >= 12 else None
         if fila["n"] >= 12:
             out["por_plazo"].append(fila)
+    # lluvia por plazo: para cada pronóstico emitido y cada día, ¿dije >= 50% y llovió (o al revés)?
+    out["lluvia_por_plazo"] = []
+    if "pop" in issued:
+        dl = issued[issued["valid"] >= since].merge(
+            obs[["time", "rain"]].rename(columns={"time": "valid", "rain": "obs_rain"}), on="valid")
+        dl = dl.dropna(subset=["obs_rain"])
+        if not dl.empty:
+            dl["date"] = dl["valid"].dt.tz_convert(config.TZ).dt.date
+            g = dl.groupby(["issued", "date"]).agg(pop=("pop", "max"), rain=("obs_rain", "max"),
+                                                   lead=("lead_h", "mean"), n=("obs_rain", "size"))
+            g = g[g["n"] >= 12]
+            for a, b, nombre in [(0, 24, "1 día"), (24, 48, "2 días"), (48, 72, "3 días"), (72, 120, "4 y 5 días")]:
+                sub = g[(g["lead"] > a) & (g["lead"] <= b)]
+                dias = sub.reset_index()["date"].nunique()
+                if dias >= 3:
+                    acierto = ((sub["pop"] >= 50) == (sub["rain"] > 0)).mean()
+                    llovio = int(sub.reset_index().groupby("date")["rain"].max().gt(0).sum())
+                    out["lluvia_por_plazo"].append({"plazo": nombre, "acierto": int(round(100 * acierto)),
+                                                    "dias": int(dias), "dias_lluvia": llovio})
     # lluvia por día: ¿dije >= 50% y llovió (o al revés)?
     d["date"] = d["valid"].dt.tz_convert(config.TZ).dt.date
     if "pop" in d:

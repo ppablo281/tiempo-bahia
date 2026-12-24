@@ -36,17 +36,32 @@ def _dir_txt(deg):
     return names[int((deg + 22.5) // 45) % 8]
 
 
+class Nivel(str):
+    """'ok' / 'justo' / 'no' que además lleva un puntaje continuo de 0 a 1
+    (cuán lejos está del umbral), para desempatar horas parecidas."""
+    def __new__(cls, nivel, sc=None):
+        o = super().__new__(cls, nivel)
+        o.sc = sc if sc is not None else {"ok": 1.0, "justo": 0.5, "no": 0.0}.get(nivel)
+        return o
+
+
 def _lvl(x, ok, justo, mayor_es_mejor=True):
     """Nivel según dos umbrales. mayor_es_mejor=False para viento, olas, lluvia."""
     if x is None or pd.isna(x):
-        return "info"
-    if mayor_es_mejor:
-        return "ok" if x >= ok else ("justo" if x >= justo else "no")
-    return "ok" if x <= ok else ("justo" if x <= justo else "no")
+        return Nivel("info")
+    d = abs(ok - justo) or 1.0
+    m = (x - justo) / d if mayor_es_mejor else (justo - x) / d   # 0 en "justo", 1 en "ok"
+    sc = float(np.clip(0.5 + 0.5 * m, 0, 1)) if m < 1 else float(min(1.0, 0.97 + 0.03 * min(m - 1, 1)))
+    # tolerante: a partir del 80% del camino entre "justo" y "ok" ya cuenta como ok,
+    # así 0,81 m de ola no da un veredicto distinto que 0,80 m
+    return Nivel("ok" if m >= 0.8 else ("justo" if m >= 0 else "no"), sc)
 
 
 def _cuadro(id_, label, val, det, nivel, blando=False):
-    return {"id": id_, "label": label, "val": val, "det": det, "nivel": nivel, "blando": blando}
+    sc = getattr(nivel, "sc", None)
+    if sc is None:
+        sc = {"ok": 1.0, "justo": 0.5, "no": 0.0}.get(str(nivel))
+    return {"id": id_, "label": label, "val": val, "det": det, "nivel": str(nivel), "blando": blando, "sc": sc}
 
 
 def _veredicto(act, cuadros):
@@ -126,30 +141,8 @@ def _marea(hora):
 
 
 def _aguavivas(prev, sst, hora=None):
-    M = A["mar"]
-    # 1) lo que reportó la gente en las 24 h anteriores a esa hora
-    if hora is not None and REPORTES:
-        recientes = [r for r in REPORTES if hora - pd.Timedelta(hours=24) <= r["hora"] <= hora]
-        if recientes:
-            muchas = sum(r["cantidad"] == "muchas" for r in recientes)
-            n = len(recientes)
-            det = f"{n} {'persona vio' if n == 1 else 'personas vieron'} en las últimas 24 h"
-            if muchas or n >= 3:
-                return _cuadro("aguavivas", "Aguavivas", "Hay muchas", det, "no", True)
-            return _cuadro("aguavivas", "Aguavivas", "Hay algunas", det, "justo", True)
-    if np.isnan(sst):
-        return _cuadro("aguavivas", "Aguavivas", "sin dato", "estimación", "info", True)
-    p = prev.tail(24)
-    desde_mar = ((p["wdir"].between(M["mar_desde"], M["mar_hasta"])) & (p["wspd"] >= 12)).sum()
-    frac = desde_mar / max(len(p), 1)
-    if sst >= M["aguaviva_sst_alto"] and frac >= 0.5:
-        r, nivel = "alto", "no"
-    elif (sst >= M["aguaviva_sst_medio"] and frac >= 0.3) or sst >= M["aguaviva_sst_alto"] + 1:
-        r, nivel = "medio", "justo"
-    else:
-        r, nivel = "bajo", "ok"
-    return _cuadro("aguavivas", "Aguavivas", f"Riesgo {r}",
-                   f"{int(desde_mar)} h de viento del mar en el último día", nivel, True)
+    """Por ahora no cuenta para el veredicto: se va a basar en los reportes de la gente."""
+    return _cuadro("aguavivas", "Aguavivas", "Próximamente", "con los reportes de la gente", "info", True)
 
 
 def mar_h(w, prev):
@@ -215,27 +208,34 @@ POR_HORA = {"mar": mar_h, "tejo": tejo_h, "caminata": caminata_h}
 RANGO = {"ok": 2, "justo": 1, "no": 0}
 
 
+def _puntaje(cuadros):
+    v = [c["sc"] for c in cuadros if c["nivel"] != "info" and c.get("sc") is not None]
+    return round(100 * sum(v) / len(v)) if v else 0
+
+
 def _mejores(horas):
-    """'de 15 a 18 h' con el tramo más largo de horas en el mejor nivel del día."""
+    """'de 15 a 18 h': el tramo más largo de horas empatadas (±3 puntos) con la mejor."""
     if not horas:
         return None, "no"
-    top = max(RANGO[h["nivel"]] for h in horas)
-    nivel = {v: k for k, v in RANGO.items()}[top]
-    if top == 0:
+    top = max(h["puntaje"] for h in horas)
+    mejor_nivel = max((h["nivel"] for h in horas), key=lambda n: RANGO[n])
+    if mejor_nivel == "no":
         return None, "no"
+    buenas = [h["hora"] for h in horas if h["puntaje"] >= top - 3 and h["nivel"] == mejor_nivel]
+    if not buenas:
+        buenas = [max(horas, key=lambda h: h["puntaje"])["hora"]]
     tramos, actual = [], []
-    for h in horas:
-        if RANGO[h["nivel"]] == top and (not actual or h["hora"] == actual[-1] + 1):
-            actual.append(h["hora"])
+    for hh in buenas:
+        if actual and hh == actual[-1] + 1:
+            actual.append(hh)
         else:
             if actual:
                 tramos.append(actual)
-            actual = [h["hora"]] if RANGO[h["nivel"]] == top else []
-    if actual:
-        tramos.append(actual)
+            actual = [hh]
+    tramos.append(actual)
     t = max(tramos, key=len)
     txt = f"a las {t[0]} h" if len(t) == 1 else f"de {t[0]} a {t[-1] + 1} h"
-    return txt, nivel
+    return txt, mejor_nivel, t
 
 
 def por_hora(act, h, date, g):
@@ -247,10 +247,18 @@ def por_hora(act, h, date, g):
         prev = h[h["valid"] < fila["valid"].iloc[0]]
         c = POR_HORA[act](fila, prev)
         txt, nivel = _veredicto(act, c)
-        horas.append({"hora": hh, "veredicto": txt, "nivel": nivel, "cuadros": c})
+        r = fila.iloc[0]
+        horas.append({"hora": hh, "veredicto": txt, "nivel": nivel, "puntaje": _puntaje(c),
+                      "t": None if pd.isna(r["t2m"]) else round(float(r["t2m"])),
+                      "v": None if pd.isna(r["wspd"]) else round(float(r["wspd"])),
+                      "cond": r.get("cond"), "dia": bool(r.get("is_day", True)), "cuadros": c})
     if not horas:
         return None
-    mejor, nivel = _mejores(horas)
+    res = _mejores(horas)
+    mejor, nivel = res[0], res[1]
+    mejores_h = res[2] if len(res) > 2 else []
+    for x in horas:
+        x["mejor"] = x["hora"] in mejores_h
     out = {"fecha": date.isoformat(), "nivel": nivel, "mejor": mejor, "horas": horas}
     if MAREAS and act in ("mar", "caminata"):
         out["mareas"] = [{"hora": e["t"].tz_convert(config.TZ).strftime("%H:%M"), "tipo": e["tipo"],

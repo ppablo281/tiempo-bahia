@@ -95,6 +95,23 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .pie{margin-top:48px;color:var(--suave);font-size:.82rem;line-height:1.55;max-width:62ch}
 .error{border-left:3px solid var(--alerta);padding:10px 14px;margin-top:30px}
 
+/* tira hora por hora */
+.mejor-txt{margin:2px 0 8px;font-size:.92rem;font-weight:700;color:var(--texto)}
+.mejor-txt b{color:var(--ok)}
+.tira{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;margin:0 -2px 14px;scrollbar-width:thin;scroll-snap-type:x proximity}
+.hc{all:unset;cursor:pointer;flex:none;width:60px;scroll-snap-align:center;border-radius:14px;background:var(--papel);
+  border:1.5px solid var(--grilla-suave);display:flex;flex-direction:column;align-items:center;padding:8px 0 0;overflow:hidden;position:relative}
+.hc .h{font-weight:700;font-size:.84rem;font-variant-numeric:tabular-nums}
+.hc svg.icono{width:30px;height:30px;margin:3px 0 1px}
+.hc .t{font-weight:800;font-stretch:110%;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.hc .w{font-size:.72rem;color:var(--suave);margin:1px 0 7px;font-variant-numeric:tabular-nums}
+.hc .b{align-self:stretch;height:9px}
+.hc .b[data-n="ok"]{background:var(--ok)}.hc .b[data-n="justo"]{background:var(--justo)}.hc .b[data-n="no"]{background:var(--alerta)}
+.hc.es-mejor{border-color:color-mix(in srgb,var(--ok) 55%,transparent);background:color-mix(in srgb,var(--ok) 7%,var(--papel))}
+.hc.es-mejor::before{content:"★";position:absolute;top:4px;right:6px;font-size:.7rem;color:var(--ok)}
+.hc[aria-pressed="true"]{border:2px solid var(--texto);background:#fff}
+.hc:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.lluvia-t td.pc{font-weight:700}
 /* alertas SMN */
 .alerta{display:block;margin:14px 0 0;border-radius:12px;padding:12px 14px;border:1.5px solid}
 .alerta[data-n="amarillo"]{background:#FFF6D6;border-color:#E2B320}
@@ -163,14 +180,9 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .dsel i[data-n="ok"]{background:var(--ok)}.dsel i[data-n="justo"]{background:var(--justo)}.dsel i[data-n="no"]{background:var(--alerta)}
 .dsel[aria-pressed="true"]{border-color:var(--texto);background:#fff}
 .mejor{margin:12px 0 0;font-size:.9rem;font-weight:600}
+.cuadro .val.largo{font-size:.8rem;letter-spacing:-.01em}
 .mareas{margin:4px 0 0;font-size:.85rem;color:var(--suave)}
-.horas-sel{display:flex;gap:5px;overflow-x:auto;margin:8px -2px 0;padding:2px;scrollbar-width:none}
-.horas-sel::-webkit-scrollbar{display:none}
-.hsel{all:unset;cursor:pointer;flex:none;min-width:44px;text-align:center;padding:7px 4px 6px;border-radius:10px;background:var(--papel);border:1.5px solid var(--grilla-suave);font-size:.82rem;font-weight:600;font-variant-numeric:tabular-nums}
-.hsel i{display:block;height:4px;border-radius:2px;margin:5px 4px 0}
-.hsel i[data-n="ok"]{background:var(--ok)}.hsel i[data-n="justo"]{background:var(--justo)}.hsel i[data-n="no"]{background:var(--alerta)}
-.hsel[aria-pressed="true"]{border-color:var(--texto);background:#fff}
-.hsel:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.dias-sel.arriba{margin:0 -2px 14px}
 .aclara{font-size:.78rem;color:var(--suave);margin:10px 0 0}
 @media (max-width:420px){.cuadro{padding:10px 8px}.cuadro .val{font-size:1.05rem}}
 @media (prefers-reduced-motion:no-preference){
@@ -383,37 +395,41 @@ function pintarAct() {
   const mareasTxt = (d.mareas || []).length
     ? `<p class="mareas">Mareas del día: ${d.mareas.map(m => `${m.tipo} a las ${m.hora} (${m.h.toFixed(1).replace(".", ",")} m)`).join(", ")}. Calculadas con el modelo EOT20; alturas como en las tablas del SHN.</p>` : "";
   const mejores = a.por_hora ? (d.mejor
-      ? `<p class="mejor">${d.nivel === "ok" ? "Mejor momento del día" : "Lo menos malo del día"}: ${esc(d.mejor)}</p>`
-      : `<p class="mejor">Ese día no hay un buen horario.</p>`) : "";
+      ? `<p class="mejor-txt">${d.nivel === "ok" ? "Mejor momento del día" : "Lo menos malo del día"}: <b>★ ${esc(d.mejor)}</b></p>`
+      : `<p class="mejor-txt">Ese día no hay un buen horario.</p>`) : "";
+  const tira = a.por_hora ? `<div class="tira" role="group" aria-label="Elegir hora">
+      ${d.horas.map(x => `<button class="hc ${x.mejor ? "es-mejor" : ""}" data-h="${x.hora}" aria-pressed="${x.hora === SEL.hora}" title="${esc(x.veredicto)}">
+        <span class="h">${x.hora} h</span>${x.cond ? icono(x.cond, x.dia) : ""}
+        <span class="t">${x.t != null ? x.t + "°" : "–"}</span><span class="w">${x.v != null ? x.v + " km/h" : ""}</span>
+        <span class="b" data-n="${x.nivel}"></span></button>`).join("")}
+    </div>` : "";
   el.innerHTML = `
     <div class="chips" role="group" aria-label="Actividad">
       ${A.map(x => `<button class="chip" data-act="${x.id}" aria-pressed="${x.id === a.id}">${IC[x.id] || ""}${esc(x.nombre)}</button>`).join("")}
     </div>
     <div class="tarjeta" data-n="${item.nivel}">
+      <div class="dias-sel arriba" role="group" aria-label="Elegir día">
+        ${a.dias.map(x => `<button class="dsel" data-f="${x.fecha}" aria-pressed="${x.fecha === d.fecha}">${cortoDia(F, x.fecha)}<i data-n="${x.nivel}"></i></button>`).join("")}
+      </div>
       <p class="cuando">${esc(cuandoTxt(F, d.fecha, a.id) + horaTxt)}</p>
       <p class="franja">${esc(a.nombre)}${a.por_hora ? "" : ", " + esc(a.franja)}</p>
       <p class="ver">${esc(item.veredicto)}</p>
+      ${a.por_hora ? mejores + tira : ""}
       <div class="cuadros ${cs.length === 4 ? "c4" : ""}">
         ${cs.map(c => `<div class="cuadro" data-n="${c.nivel}">
           ${SELLO[c.nivel] ? `<span class="sello" aria-label="${c.nivel}">${SELLO[c.nivel]}</span>` : ""}
           <span class="lab">${IC[c.id] || ""}${esc(c.label)}</span>
-          <span class="val">${esc(c.val)}</span><span class="det">${esc(c.det)}</span></div>`).join("")}
+          <span class="val ${String(c.val).length > 10 ? "largo" : ""}">${esc(c.val)}</span><span class="det">${esc(c.det)}</span></div>`).join("")}
       </div>
-      <div class="dias-sel" role="group" aria-label="Elegir día">
-        ${a.dias.map(x => `<button class="dsel" data-f="${x.fecha}" aria-pressed="${x.fecha === d.fecha}">${cortoDia(F, x.fecha)}<i data-n="${x.nivel}"></i></button>`).join("")}
-      </div>
-      ${a.por_hora ? `${mejores}${mareasTxt}
-      <div class="horas-sel" role="group" aria-label="Elegir hora">
-        ${d.horas.map(x => `<button class="hsel" data-h="${x.hora}" aria-pressed="${x.hora === SEL.hora}" title="${esc(x.veredicto)}">${x.hora} h<i data-n="${x.nivel}"></i></button>`).join("")}
-      </div>` : ""}
-      ${a.id === "mar" ? `${viHTML(F)}<p class="aclara">Aguavivas: no hay un pronóstico oficial. Si alguien las vio en las últimas 24 h, se muestra eso; si no, es una estimación con la temperatura del agua y el viento del mar.</p>` : ""}
+      ${mareasTxt}
+      ${a.id === "mar" ? `${viHTML(F)}<p class="aclara">Aguavivas: próximamente, con los reportes de la gente. Por ahora no cuenta para el veredicto.</p>` : ""}
     </div>`;
-  for (const sel of [".chip[aria-pressed=true]", ".hsel[aria-pressed=true]", ".dsel[aria-pressed=true]"]) {
+  for (const sel of [".chip[aria-pressed=true]", ".hc[aria-pressed=true]", ".dsel[aria-pressed=true]"]) {
     const b = el.querySelector(sel), row = b && b.parentElement;
     if (b && row) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
   }
   el.querySelectorAll(".chip").forEach(b => b.onclick = () => { SEL.act = b.dataset.act; pintarAct(); });
-  el.querySelectorAll(".hsel").forEach(b => b.onclick = () => { SEL.hora = +b.dataset.h; pintarAct(); });
+  el.querySelectorAll(".hc").forEach(b => b.onclick = () => { SEL.hora = +b.dataset.h; pintarAct(); });
   el.querySelectorAll(".dsel").forEach(b => b.onclick = () => { SEL.fecha = b.dataset.f; pintarAct(); });
   bindVi();
 }
@@ -600,6 +616,10 @@ function render(F) {
     }).join("")}
     </tbody></table>`;
   })() : ""}
+  ${(v.lluvia_por_plazo || []).length ? `<p class="nota" style="margin-top:16px">Lluvia: cuántas veces acerté si iba a llover o no, según cuánto antes lo dije (llueve si dije 50% o más):</p>
+    <table class="plazos lluvia-t"><thead><tr><th>Anticipación</th><th>Acierto</th><th>Días</th><th>Con lluvia</th></tr></thead><tbody>
+    ${v.lluvia_por_plazo.map(f => `<tr><td>${esc(f.plazo)}</td><td class="pc">${f.acierto}%</td><td>${f.dias}</td><td>${f.dias_lluvia}</td></tr>`).join("")}
+    </tbody></table>` : ""}
   ${v.acierto_lluvia_dias != null ? `<p class="nota" style="margin-top:14px">Días en que acerté si llovía o no: ${v.acierto_lluvia_dias}%.</p>` : ""}
 
   <p class="pie">Datos: SMN Argentina (WRF, CC BY 2.5 AR), ECMWF (IFS y AIFS, CC BY 4.0), NOAA (GFS y GEFS) y reportes METAR de la estación Bahía Blanca Aero. Se actualiza cada hora. Es un pronóstico casero: ante alertas, seguí al SMN.</p>`;
