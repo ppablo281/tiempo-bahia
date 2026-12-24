@@ -2,7 +2,7 @@ name: Pronóstico horario
 
 on:
   schedule:
-    - cron: "12 * * * *"   # cada hora, a los :12 (después del METAR de la hora)
+        - cron: "17,47 * * * *"   # cada media hora (si GitHub se saltea una, queda la otra)
   workflow_dispatch:        # botón para correrlo a mano
 
 permissions:
