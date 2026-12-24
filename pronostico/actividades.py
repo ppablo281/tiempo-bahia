@@ -136,21 +136,30 @@ def _viento(w, ok, justo, rafaga_max=None):
     d = _dir_txt(w.loc[w["wspd"].idxmax(), "wdir"])
     nivel = _lvl(v, ok, justo, False)
     if rafaga_max and r > rafaga_max and nivel == "ok":
-        nivel = "justo"
+        nivel = Nivel("justo", 0.65)
     return _cuadro("viento", "Viento", f"{round(v)} km/h", f"del {d}, ráfagas de {round(r)}", nivel)
 
 
 # ---------------------------------------------------------------- actividades
 def patio(g, prev):
+    """Comer afuera: manda la SENSACIÓN térmica (con aire seco y viento, 25° de
+    termómetro se sienten como 20°), más lluvia y viento entre las 20 y las 23 h."""
     P = config.PATIO
     if 21 not in g.index or 23 not in g.index:
         return None
     w = g.loc[[x for x in (20, 21, 22, 23) if x in g.index]]
     t21, t23 = float(g.loc[21, "t2m"]), float(g.loc[23, "t2m"])
-    falta = max(P["t21_min"] - t21, P["t23_min"] - t23)
-    nt = "ok" if falta <= 0 else ("justo" if falta <= P["margen_t"] else "no")
+    s21, s23 = float(g.loc[21, "feels"]), float(g.loc[23, "feels"])
+    falta = max(P["s21_min"] - s21, P["s23_min"] - s23)
+    if falta <= 0:   # sobra calor: más margen, mejor nota
+        nt = Nivel("ok", round(0.94 + 0.06 * min(-falta / 3, 1), 3))
+    elif falta <= P["margen_t"]:
+        nt = Nivel("justo", round(0.75 - 0.15 * falta, 3))
+    else:
+        nt = Nivel("no", round(max(0.0, 0.15 - 0.05 * (falta - P["margen_t"])), 3))
     return [
-        _cuadro("temp", "Temperatura", f"{round(t21)}°", f"a las 21 h, {round(t23)}° a las 23 h", nt),
+        _cuadro("temp", "Sensación", f"{round(s21)}°",
+                f"a las 21 h (termómetro {round(t21)}°); {round(s23)}° a las 23 h", nt),
         _lluvia(w, P["prob_max"], P["prob_max"] + 20),
         _viento(w, P["viento_max"], P["viento_max"] + P["margen_v"], P["rafaga_max"]),
     ]
