@@ -158,6 +158,16 @@ def cuadro(hora, keys):
     return nubes, lluvia
 
 
+def lluvia_ir(nubes_k):
+    """Lluvia estimada con la temperatura de brillo de las nubes (Auto-Estimator de
+    NOAA/NESDIS, Vicente et al. 1998): R = 1.1183e11 · exp(-3.6382e-2 · T^1.2) mm/h.
+    Sólo para topes fríos (< 235 K); funciona para tormentas y chaparrones."""
+    t = np.nan_to_num(nubes_k, nan=300.0).astype("float64")
+    r = 1.1183e11 * np.exp(-3.6382e-2 * np.power(t, 1.2))
+    r[t >= 235.0] = 0.0
+    return np.clip(r, 0, 100).astype("float32")
+
+
 # ---------------------------------------------------------------- pronóstico
 def movimiento(nubes_hist):
     """Campo de movimiento (píxeles cada 10 min) con flujo óptico denso (DIS, OpenCV)
@@ -232,6 +242,8 @@ def una_vez():
         log(f"[radar] pocas imágenes ({len(horas)}): ir={len(ir)} lluvia={len(rr)}")
         return False
     obs = [(h, *cuadro(h, {"ir": ir.get(h), "rr": rr.get(h)})) for h in horas]
+    # si el producto de lluvia del satélite no está, la estimamos con las nubes
+    obs = [(h, n, l if np.isfinite(l).any() else lluvia_ir(n)) for h, n, l in obs]
     nubes_hist = [o[1] for o in obs]
     lluvia_hist = [o[2] for o in obs]
     try:
@@ -254,21 +266,21 @@ def una_vez():
         nombre = f"p_{ult:%Y%m%d%H%M}_{i + 1:02d}.png"
         (SALIDA / nombre).write_bytes(png(nub_f[i], ll_f[i]))
         frames.append({"t": h.strftime("%Y-%m-%dT%H:%MZ"), "tipo": "pron", "img": nombre})
-    hay_lluvia = bool(rr)
+    hay_lluvia = "rrqpe" if rr else "ir"
     (SALIDA / "index.json").write_text(json.dumps({
         "generado": ahora.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "ultima_imagen": ult.strftime("%Y-%m-%dT%H:%MZ"),
         "bounds": [[SUR, OESTE], [NORTE, ESTE]],
         "lluvia": hay_lluvia,
         "frames": frames,
-        "fuente": "NOAA GOES-19 (lluvia estimada RRQPE y nubes banda 13); pronóstico por flujo óptico",
+        "fuente": "NOAA GOES-19 banda 13 (nubes); lluvia estimada; pronóstico por flujo óptico",
     }))
     # limpiar memoria vieja
     for p in MEMORIA.glob("*.npz"):
         if p.stem < (ahora - timedelta(hours=3)).strftime("%Y%m%d%H%M"):
             p.unlink()
     log(f"[radar] última imagen {ult:%H:%M}Z, {len(obs)} observadas + {len(nub_f)} pronosticadas"
-        f"{'' if hay_lluvia else ' (sin producto de lluvia: sólo nubes)'}")
+        f" (lluvia: {'producto RRQPE' if rr else 'estimada con la temperatura de las nubes'})")
     return True
 
 
@@ -290,6 +302,20 @@ def publicar():
         subprocess.run(c, cwd=SALIDA, check=True)
 
 
+def hay_codigo_nuevo():
+    """True si alguien subió cambios al repo desde que arrancó esta corrida."""
+    sha, repo = os.environ.get("GITHUB_SHA"), os.environ.get("GITHUB_REPOSITORY")
+    if not sha or not repo:
+        return False
+    try:
+        r = subprocess.run(["git", "ls-remote", f"https://github.com/{repo}", "refs/heads/main"],
+                           capture_output=True, text=True, timeout=30)
+        actual = r.stdout.split()[0] if r.stdout else sha
+        return actual != sha
+    except Exception:
+        return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutos", type=int, default=0, help="cuánto tiempo seguir en el ciclo")
@@ -307,6 +333,9 @@ def main():
         except Exception:
             log(f"[radar] error:\n{traceback.format_exc()}")
         if time.time() + 120 > fin:
+            break
+        if hay_codigo_nuevo():
+            log("[radar] hay código nuevo en el repo: termino para que arranque la versión nueva")
             break
         # la imagen nueva del GOES aparece unos minutos después de cada múltiplo de 10
         espera = max(60, 600 - (time.time() - t0))

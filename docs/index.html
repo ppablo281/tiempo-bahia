@@ -593,7 +593,7 @@ async function iniciarRadar(F) {
   $("#radel").onclick = () => { pausar(); mostrarFrame(Math.min(R.idx.frames.length - 1, R.i + 1)); };
   const ultObs = R.idx.frames.map(f => f.tipo).lastIndexOf("obs");
   mostrarFrame(ultObs);
-  if (!R.idx.lluvia) $("#rnota").textContent = "Por ahora el satélite no está publicando la lluvia estimada: se muestran sólo las nubes. " + $("#rnota").textContent;
+  if (R.idx.lluvia === "ir") $("#rnota").textContent = "Fuente: satélite NOAA GOES-19, cada 10 minutos. La lluvia se estima con la temperatura de las nubes (cuanto más alta y fría la nube, más lluvia): marca bien tormentas y chaparrones, pero puede no ver lloviznas de nubes bajas. No es un radar en tierra. El pronóstico mueve las nubes según cómo se venían moviendo.";
 }
 
 /* ---------- render ---------- */

@@ -2,7 +2,7 @@ name: Radar satelital
 
 # Ciclo continuo: baja la imagen nueva del GOES-19 cada 10 minutos, calcula el
 # pronóstico de 2 horas y publica las imágenes en la rama "radar".
-# Cada corrida dura ~5 h 30 min y al terminar dispara la siguiente.
+# Cada corrida dura ~1 h (o menos si hay código nuevo) y al terminar dispara la siguiente.
 on:
   workflow_dispatch:
   schedule:
@@ -22,7 +22,7 @@ concurrency:
 jobs:
   radar:
     runs-on: ubuntu-latest
-    timeout-minutes: 345
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,7 +34,7 @@ jobs:
       - name: Radar en ciclo (cada 10 minutos)
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python -m pronostico.radar --minutos 330
+        run: python -m pronostico.radar --minutos 58
       - name: Disparar la próxima corrida (si no hay otra esperando)
         if: always()
         env:
