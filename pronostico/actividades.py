@@ -13,15 +13,17 @@ A = config.ACTIVIDADES
 
 VEREDICTOS = {
     "patio": ("Noche de patio", "Patio con reparos", "Mejor adentro"),
-    "mar": ("Día de mar", "Mar con reparos", "No es día de mar"),
-    "tejo": ("Tejo sí", "Tejo con reparos", "Mejor otro día"),
+    "mar": ("Buen momento para meterse", "Se puede, con reparos", "No es momento para meterse"),
+    "tejo": ("Buen momento para el tejo", "Tejo con reparos", "Mejor otro momento"),
+    "caminata": ("Lindo para caminar", "Caminata con reparos", "Mejor no caminar ahora"),
     "amanecer": ("Buen amanecer", "Amanecer incierto", "Amanecer tapado"),
     "atardecer": ("Buen atardecer", "Atardecer incierto", "Atardecer tapado"),
 }
 NOMBRES = {
     "patio": ("Comer afuera", "a la noche, de 20 a 24 h"),
-    "mar": ("Meterse al mar", "a la tarde, de 13 a 19 h"),
-    "tejo": ("Jugar al tejo", "de 17 a 20 h"),
+    "mar": ("Meterse al mar", "hora por hora, de 9 a 19 h"),
+    "tejo": ("Jugar al tejo", "hora por hora, de 9 a 20 h"),
+    "caminata": ("Caminar por la playa", "hora por hora, de 7 a 21 h"),
     "amanecer": ("Ver el amanecer", "a la salida del sol"),
     "atardecer": ("Ver el atardecer", "a la puesta del sol"),
 }
@@ -96,63 +98,53 @@ def patio(g, prev):
     ]
 
 
-def mar(g, prev):
+HORARIOS = {"mar": range(9, 20), "tejo": range(9, 21), "caminata": range(7, 22)}
+
+
+def _aguavivas(prev, sst):
     M = A["mar"]
-    hrs = [x for x in range(13, 20) if x in g.index]
-    if len(hrs) < 4:
-        return None
-    w = g.loc[hrs]
-    tmax = float(w["t2m"].max())
-    sens = float(w["feels"].max())
-    cuadros = [_cuadro("aire", "Calor", f"{round(tmax)}°", f"máxima de la tarde, sensación {round(sens)}°",
-                       _lvl(round(tmax), M["aire_ok"], M["aire_justo"]))]
-    sst = float(w["sst"].mean()) if "sst" in w and w["sst"].notna().any() else np.nan
+    if np.isnan(sst):
+        return _cuadro("aguavivas", "Aguavivas", "sin dato", "estimación", "info", True)
+    p = prev.tail(24)
+    desde_mar = ((p["wdir"].between(M["mar_desde"], M["mar_hasta"])) & (p["wspd"] >= 12)).sum()
+    frac = desde_mar / max(len(p), 1)
+    if sst >= M["aguaviva_sst_alto"] and frac >= 0.5:
+        r, nivel = "alto", "no"
+    elif (sst >= M["aguaviva_sst_medio"] and frac >= 0.3) or sst >= M["aguaviva_sst_alto"] + 1:
+        r, nivel = "medio", "justo"
+    else:
+        r, nivel = "bajo", "ok"
+    return _cuadro("aguavivas", "Aguavivas", f"Riesgo {r}",
+                   f"{int(desde_mar)} h de viento del mar en el último día", nivel, True)
+
+
+def mar_h(w, prev):
+    """Una hora para meterse al mar. w: DataFrame de una fila."""
+    M = A["mar"]
+    t, sens = float(w["t2m"].iloc[0]), float(w["feels"].iloc[0])
+    cuadros = [_cuadro("aire", "Calor", f"{round(t)}°", f"sensación {round(sens)}°",
+                       _lvl(round(t), M["aire_ok"], M["aire_justo"]))]
+    sst = float(w["sst"].iloc[0]) if "sst" in w and not pd.isna(w["sst"].iloc[0]) else np.nan
     cuadros.append(_cuadro("agua", "Agua", "sin dato" if np.isnan(sst) else f"{sst:.0f}°",
                            "temperatura del mar", _lvl(np.nan if np.isnan(sst) else round(sst),
                                                        M["agua_ok"], M["agua_justo"])))
-    if "olas" in w and w["olas"].notna().any():
-        hs = float(w["olas"].max())
-        per = float(w["periodo"].mean()) if "periodo" in w and w["periodo"].notna().any() else np.nan
-        dol = np.nan
-        if "dir_olas" in w and w["dir_olas"].notna().any():  # promedio circular de ángulos
-            r = np.radians(w["dir_olas"].dropna())
-            dol = (np.degrees(np.arctan2(np.sin(r).mean(), np.cos(r).mean())) + 360) % 360
-        det = f"vienen del {_dir_txt(dol)}" + ("" if np.isnan(per) else f", cada {per:.0f} s")
-        cuadros.append(_cuadro("olas", "Olas", f"{hs:.1f} m", det, _lvl(hs, M["olas_ok"], M["olas_justo"], False)))
+    if "olas" in w and not pd.isna(w["olas"].iloc[0]):
+        hs = float(w["olas"].iloc[0])
+        cuadros.append(_cuadro("olas", "Olas", f"{hs:.1f} m", f"vienen del {_dir_txt(w['dir_olas'].iloc[0])}",
+                               _lvl(hs, M["olas_ok"], M["olas_justo"], False)))
     else:
         cuadros.append(_cuadro("olas", "Olas", "sin dato", "altura de las olas", "info"))
     vw = _viento(w, M["viento_ok"], M["viento_justo"])
-    dmax = w.loc[w["wspd"].idxmax(), "wdir"]
-    if not pd.isna(dmax) and M["mar_desde"] <= dmax <= M["mar_hasta"]:
-        vw["det"] += " (viene del mar)"
-    cuadros += [vw, _lluvia(w, M["prob_ok"], M["prob_justo"])]
-    # aguavivas: no hay pronóstico; estimamos el riesgo con agua cálida +
-    # viento del mar sostenido en las 24 h previas, que las acerca a la costa
-    if np.isnan(sst):
-        cuadros.append(_cuadro("aguavivas", "Aguavivas", "sin dato", "estimación", "info", True))
-    else:
-        p = prev.tail(24)
-        desde_mar = ((p["wdir"].between(M["mar_desde"], M["mar_hasta"])) & (p["wspd"] >= 12)).sum()
-        frac = desde_mar / max(len(p), 1)
-        if sst >= M["aguaviva_sst_alto"] and frac >= 0.5:
-            r, nivel = "alto", "no"
-        elif (sst >= M["aguaviva_sst_medio"] and frac >= 0.3) or sst >= M["aguaviva_sst_alto"] + 1:
-            r, nivel = "medio", "justo"
-        else:
-            r, nivel = "bajo", "ok"
-        cuadros.append(_cuadro("aguavivas", "Aguavivas", f"Riesgo {r}",
-                               f"estimado: {int(desde_mar)} h de viento del mar en el último día", nivel, True))
+    d = w["wdir"].iloc[0]
+    if not pd.isna(d) and M["mar_desde"] <= d <= M["mar_hasta"]:
+        vw["det"] += ", viene del mar"
+    cuadros += [vw, _lluvia(w, M["prob_ok"], M["prob_justo"]), _aguavivas(prev, sst)]
     return cuadros
 
 
-def tejo(g, prev):
+def tejo_h(w, prev):
     T = A["tejo"]
-    hrs = [x for x in range(17, 21) if x in g.index]
-    if len(hrs) < 3:
-        return None
-    w = g.loc[hrs]
-    sens = float(w["feels"].max())
-    t = float(w["t2m"].max())
+    sens, t = float(w["feels"].iloc[0]), float(w["t2m"].iloc[0])
     if T["calor_min"] <= sens <= T["calor_max"]:
         nc = "ok"
     elif T["calor_min"] - 3 <= sens <= T["calor_max"] + 4:
@@ -163,11 +155,65 @@ def tejo(g, prev):
     antes = float(prev.tail(6)["precip"].sum()) if len(prev) else 0.0
     if antes >= 1 and ll["nivel"] == "ok":
         ll["nivel"], ll["det"] = "justo", "la arena puede estar mojada"
-    return [
-        _viento(w, T["viento_ok"], T["viento_justo"]),
-        ll,
-        _cuadro("calor", "Temperatura", f"{round(t)}°", f"sensación {round(sens)}°", nc),
-    ]
+    return [_viento(w, T["viento_ok"], T["viento_justo"]), ll,
+            _cuadro("calor", "Temperatura", f"{round(t)}°", f"sensación {round(sens)}°", nc)]
+
+
+def caminata_h(w, prev):
+    C = A["caminata"]
+    sens, t = float(w["feels"].iloc[0]), float(w["t2m"].iloc[0])
+    if C["sens_min"] <= sens <= C["sens_max"]:
+        nc = "ok"
+    elif C["sens_min"] - 4 <= sens <= C["sens_max"] + 4:
+        nc = "justo"
+    else:
+        nc = "no"
+    return [_cuadro("calor", "Temperatura", f"{round(t)}°", f"sensación {round(sens)}°", nc),
+            _viento(w, C["viento_ok"], C["viento_justo"]),
+            _lluvia(w, C["prob_ok"], C["prob_justo"])]
+
+
+POR_HORA = {"mar": mar_h, "tejo": tejo_h, "caminata": caminata_h}
+RANGO = {"ok": 2, "justo": 1, "no": 0}
+
+
+def _mejores(horas):
+    """'de 15 a 18 h' con el tramo más largo de horas en el mejor nivel del día."""
+    if not horas:
+        return None, "no"
+    top = max(RANGO[h["nivel"]] for h in horas)
+    nivel = {v: k for k, v in RANGO.items()}[top]
+    if top == 0:
+        return None, "no"
+    tramos, actual = [], []
+    for h in horas:
+        if RANGO[h["nivel"]] == top and (not actual or h["hora"] == actual[-1] + 1):
+            actual.append(h["hora"])
+        else:
+            if actual:
+                tramos.append(actual)
+            actual = [h["hora"]] if RANGO[h["nivel"]] == top else []
+    if actual:
+        tramos.append(actual)
+    t = max(tramos, key=len)
+    txt = f"a las {t[0]} h" if len(t) == 1 else f"de {t[0]} a {t[-1] + 1} h"
+    return txt, nivel
+
+
+def por_hora(act, h, date, g):
+    horas = []
+    for hh in HORARIOS[act]:
+        fila = g[g["hl"] == hh]
+        if fila.empty:
+            continue
+        prev = h[h["valid"] < fila["valid"].iloc[0]]
+        c = POR_HORA[act](fila, prev)
+        txt, nivel = _veredicto(act, c)
+        horas.append({"hora": hh, "veredicto": txt, "nivel": nivel, "cuadros": c})
+    if not horas:
+        return None
+    mejor, nivel = _mejores(horas)
+    return {"fecha": date.isoformat(), "nivel": nivel, "mejor": mejor, "horas": horas}
 
 
 def _sol(g, hora_txt, act):
@@ -201,7 +247,7 @@ def build(fut, days, L, loc):
     h = fut.copy()
     loc_t = h["valid"].dt.tz_convert(config.TZ)
     h["date"], h["hl"] = loc_t.dt.date, loc_t.dt.hour
-    lista = (["mar"] if L.get("playa") else []) + ["patio", "tejo", "amanecer", "atardecer"]
+    lista = (["mar", "caminata"] if L.get("playa") else []) + ["patio", "tejo", "amanecer", "atardecer"]
     sol = {d["fecha"]: (d["sol_sale"], d["sol_pone"]) for d in days}
     out = []
     for act in lista:
@@ -210,12 +256,13 @@ def build(fut, days, L, loc):
             gi = g.set_index("hl")
             prev = h[h["valid"] < g["valid"].iloc[0] + pd.Timedelta(hours=13)]
             f = date.isoformat()
+            if act in POR_HORA:
+                d = por_hora(act, h, date, g)
+                if d:
+                    dias.append(d)
+                continue
             if act == "patio":
                 c = patio(gi, prev)
-            elif act == "mar":
-                c = mar(gi, prev)
-            elif act == "tejo":
-                c = tejo(gi, h[h["valid"] < g["valid"].iloc[0] + pd.Timedelta(hours=17)])
             else:
                 if f not in sol:
                     continue
@@ -226,5 +273,6 @@ def build(fut, days, L, loc):
             dias.append({"fecha": f, "veredicto": txt, "nivel": nivel, "cuadros": c})
         if dias:
             nombre, franja = NOMBRES[act]
-            out.append({"id": act, "nombre": nombre, "franja": franja, "dias": dias[:5]})
+            out.append({"id": act, "nombre": nombre, "franja": franja, "por_hora": act in POR_HORA,
+                        "dias": dias[:5]})
     return out

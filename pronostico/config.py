@@ -104,6 +104,11 @@ ACTIVIDADES = {
         "prob_ok": 20, "prob_justo": 40,
         "calor_min": 18.0, "calor_max": 30.0,    # sensación térmica cómoda
     },
+    "caminata": {
+        "sens_min": 12.0, "sens_max": 28.0,      # sensación térmica cómoda para caminar
+        "viento_ok": 25.0, "viento_justo": 35.0,
+        "prob_ok": 20, "prob_justo": 40,
+    },
     "sol": {  # amanecer y atardecer
         "despejado": 20, "colores": 70, "tapado": 90,  # % de nubes
         "prob_ok": 20, "prob_justo": 40,
