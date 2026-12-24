@@ -2,13 +2,17 @@ name: Pronóstico horario
 
 on:
   schedule:
-        - cron: "17,47 * * * *"   # cada media hora (si GitHub se saltea una, queda la otra)
+    - cron: "17,47 * * * *"   # respaldo: GitHub a veces se saltea estas corridas
   workflow_dispatch:        # botón para correrlo a mano
+  push:                     # cada cambio al código se publica enseguida
+    branches: [main]
+    paths: ["pronostico/**", "docs/**", "requirements.txt", ".github/workflows/**"]
 
 permissions:
   contents: write
   pages: write
   id-token: write
+  actions: write   # para que cada corrida programe la siguiente
 
 concurrency:
   group: pronostico
@@ -60,3 +64,34 @@ jobs:
           path: docs
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # Cada corrida programa la siguiente: espera hasta los :15 de la hora que viene
+  # y se vuelve a disparar. Si la cadena se corta, el cron de arriba la retoma.
+  siguiente:
+    needs: pronosticar
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - name: Esperar hasta la próxima hora
+        run: |
+          now=$(date +%s)
+          target=$(( now / 3600 * 3600 + 15 * 60 ))
+          if [ $target -le $(( now + 300 )) ]; then target=$(( target + 3600 )); fi
+          echo "Próxima corrida: $(date -u -d @$target +%H:%MZ)"
+          sleep $(( target - now ))
+      - name: Disparar la próxima corrida (si no hay otra esperando)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          esperando=0
+          for st in queued pending waiting requested; do
+            n=$(gh run list --workflow pronostico.yml --status $st --json databaseId -q length)
+            esperando=$(( esperando + n ))
+          done
+          if [ "$esperando" -gt 0 ]; then
+            echo "Ya hay una corrida en cola, no disparo otra"
+          else
+            gh workflow run pronostico.yml --ref main
+          fi
