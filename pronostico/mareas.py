@@ -137,6 +137,8 @@ def cargar(loc):
     if not p.exists():
         return None
     d = json.loads(p.read_text())
-    d["extremos"] = [{**e, "t": pd.Timestamp(e["t"])} for e in d["extremos"]]
-    d["horaria"] = pd.Series({pd.Timestamp(k): v for k, v in d["horaria"].items()})
+    # pasar al mismo cero que las tablas del SHN
+    z0 = config.LOCATIONS[loc].get("marea_nivel_medio", 0.0)
+    d["extremos"] = [{**e, "t": pd.Timestamp(e["t"]), "h": round(e["h"] + z0, 1)} for e in d["extremos"]]
+    d["horaria"] = pd.Series({pd.Timestamp(k): v + z0 for k, v in d["horaria"].items()})
     return d

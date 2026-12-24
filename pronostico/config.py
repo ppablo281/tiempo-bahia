@@ -25,7 +25,9 @@ LOCATIONS = {
     "mh": {"nombre": "Monte Hermoso", "lat": -38.985, "lon": -61.295, "obs": False,
            "json": "forecast-mh.json", "playa": True,
            # punto en el mar, frente a la playa, para olas y temperatura del agua
-           "mar": (-39.25, -61.25)},
+           "mar": (-39.25, -61.25),
+           # nivel medio sobre el plano de reducción de las tablas del SHN (puerto Monte Hermoso)
+           "marea_nivel_medio": 1.94},
 }
 
 

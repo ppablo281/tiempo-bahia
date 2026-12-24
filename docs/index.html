@@ -381,7 +381,7 @@ function pintarAct() {
   }
   const cs = item.cuadros;
   const mareasTxt = (d.mareas || []).length
-    ? `<p class="mareas">Mareas del día: ${d.mareas.map(m => `${m.tipo} a las ${m.hora}`).join(", ")}. Horarios calculados con el modelo EOT20.</p>` : "";
+    ? `<p class="mareas">Mareas del día: ${d.mareas.map(m => `${m.tipo} a las ${m.hora} (${m.h.toFixed(1).replace(".", ",")} m)`).join(", ")}. Calculadas con el modelo EOT20; alturas como en las tablas del SHN.</p>` : "";
   const mejores = a.por_hora ? (d.mejor
       ? `<p class="mejor">${d.nivel === "ok" ? "Mejor momento del día" : "Lo menos malo del día"}: ${esc(d.mejor)}</p>`
       : `<p class="mejor">Ese día no hay un buen horario.</p>`) : "";

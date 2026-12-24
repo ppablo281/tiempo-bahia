@@ -68,5 +68,6 @@ licencia CC BY 4.0) y muestra arriba de todo las que tocan Bahía Blanca o Monte
 
 Se calculan con el modelo global de mareas EOT20 (DGFI-TUM, CC BY 4.0, https://doi.org/10.17882/79489)
 usando pyTMD. La primera corrida baja EOT20 (~2 GB) y guarda en `data/mareas_mh.json` las mareas de
-los próximos ~400 días; se recalcula sola cuando falta menos de un mes. Las alturas son respecto del
-nivel medio del mar, no del cero de las tablas del SHN.
+los próximos ~400 días; se recalcula sola cuando falta menos de un mes. Las alturas se pasan al cero de las tablas del SHN
+sumando el nivel medio del puerto (1,94 m). Comparado con la tabla del SHN del 24/12/2026, los horarios
+dan con 5 a 17 minutos de diferencia.

@@ -117,11 +117,11 @@ def _marea(hora):
     cerca = min([e for e in (prev, prox) if e], key=lambda e: abs((e["t"] - hora).total_seconds()))
     if abs((cerca["t"] - hora).total_seconds()) <= 45 * 60:
         val = "Marea alta" if cerca["tipo"] == "pleamar" else "Marea baja"
-        det = f"{cerca['tipo']} a las {hm(cerca)}"
+        det = f"{cerca['tipo']} a las {hm(cerca)} ({cerca['h']:.1f} m)"
     elif prox["tipo"] == "pleamar":
-        val, det = "Subiendo", f"pleamar a las {hm(prox)}"
+        val, det = "Subiendo", f"pleamar a las {hm(prox)} ({prox['h']:.1f} m)"
     else:
-        val, det = "Bajando", f"bajamar a las {hm(prox)}"
+        val, det = "Bajando", f"bajamar a las {hm(prox)} ({prox['h']:.1f} m)"
     return _cuadro("marea", "Marea", val, det, "info")
 
 
