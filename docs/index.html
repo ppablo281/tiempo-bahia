@@ -285,7 +285,7 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .psol b{font-size:.8rem;font-variant-numeric:tabular-nums}
 .psol em{font-style:normal;font-size:.66rem;font-weight:700;opacity:.92}
 .psol::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:var(--e)}
-.plbls .cab{height:146px;flex-direction:column;align-items:stretch;justify-content:space-between;padding:12px 8px 10px}
+.plbls .cab{height:100px;flex-direction:column;align-items:stretch;justify-content:space-between;padding:12px 8px 10px}
 .solcab{display:flex;align-items:center;gap:5px;font-weight:700;font-size:.78rem;color:var(--texto)}
 .solcab svg{width:18px;height:18px}
 .pcols{padding-left:calc(50% - 26px);padding-right:calc(50% - 26px)}
@@ -374,6 +374,27 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .al-barra{display:block;height:4px;border-radius:2px;background:#0000001a;margin-top:4px;overflow:hidden}
 .al-barra i{display:block;height:100%;background:currentColor;opacity:.55}
 .al-det p{margin:8px 0 0;font-size:.85rem}
+
+.pfila{align-items:flex-start}
+.pfila i{margin-top:2px}
+.pf-txt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pf-nom{display:flex;align-items:center;gap:6px;font-weight:700}
+.pf-nom svg{width:18px;height:18px}
+.pf-cs{display:flex;flex-wrap:wrap;gap:4px}
+.pq{font-size:.72rem;color:var(--suave);background:#EEF2EF;border-radius:8px;padding:2px 7px;border-left:3px solid #B9C7BF}
+.pq b{color:var(--texto);font-weight:700}
+.pq[data-n="ok"]{border-left-color:#2E8B57}.pq[data-n="justo"]{border-left-color:#D19A1E}.pq[data-n="no"]{border-left-color:#C0392B}
+.pfila > b{align-self:center}
+.pfila .fl{align-self:center}
+.psoles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.psolc{all:unset;cursor:pointer;box-sizing:border-box;display:flex;gap:10px;align-items:center;padding:12px;border-radius:16px;color:#fff;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--e) 80%,#fff),var(--e));box-shadow:0 8px 20px -12px var(--e)}
+.psolc:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.ps-ic svg{width:30px;height:30px;stroke:#fff}
+.ps-t{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.ps-n{font-size:.72rem;font-weight:700;opacity:.9}
+.ps-h{font-size:1.35rem;font-stretch:110%;font-variant-numeric:tabular-nums}
+.ps-e{font-size:.82rem;font-weight:700}
 </style>
 </head>
 <body>
@@ -623,7 +644,7 @@ function celdas(F) {
   return (F.actividades || []).filter(a => a.por_hora).map(a => {
     const c = {};
     for (const d of a.dias) d.horas.forEach(x => c[`${d.fecha}T${x.hora}`] =
-      peor({ e: x.escala.id, m: x.mejor, aviso: x.aviso }, ajusteAhora(d.fecha, x.hora)));
+      ({ ...peor({ e: x.escala.id, m: x.mejor, aviso: x.aviso }, ajusteAhora(d.fecha, x.hora)), cs: x.cuadros }));
     return { id: a.id, c };
   });
 }
@@ -649,7 +670,7 @@ function pintarPartitura() {
   if (!(F.actividades || []).some(a => a.id === SEL.act)) SEL.act = R[0].id;
   const k = x => `${x.f}T${x.h}`;
   const H = F.horas.map(h => ({ ...h, f: isoLocal(new Date(h.t)), h: +h.hora }))
-    .filter(x => R.some(r => r.c[k(x)]) || EV[k(x)]);
+    .filter(x => R.some(r => r.c[k(x)]));
   if (!H.length) { el.innerHTML = ""; return; }
   let sel = H.find(x => x.f === SEL.fecha && x.h === SEL.hora) || H.find(x => x.f === SEL.fecha) || H[0];
   const viejo = el.querySelector(".pscroll"), sl = viejo ? viejo.scrollLeft : null;
@@ -658,11 +679,8 @@ function pintarPartitura() {
   const cols = H.map((x, i) => {
     const nuevo = i > 0 && x.f !== H[i - 1].f;
     const tg = i === 0 ? `<span class="tg ya">Ahora</span>` : nuevo ? `<span class="tg dd">${dtxt(x.f)}</span>` : "";
-    const ev = EV[k(x)];
-    const sol = ev ? `<span class="psol" data-act="${ev.id}" data-e="${ev.e}" title="${ev.id === "amanecer" ? "Amanecer" : "Atardecer"}: ${esc(ev.txt)}">
-        ${IC[ev.id]}<b>${ev.hora}</b><em>${esc(ev.txt)}</em></span>` : "";
+    const sol = "";
     return `<button class="pcol ${x.dia ? "" : "noche"} ${nuevo ? "nuevo-dia" : ""}" data-k="${k(x)}" aria-pressed="${x === sel}" aria-label="${dtxt(x.f)} a las ${x.h} h">
-      <span class="psolf">${sol}</span>
       <span class="hd">${tg}<span class="h">${x.h} h</span>${icono(x.cond, x.dia)}<span class="t">${Math.round(x.temp)}°</span></span>
       ${R.map(r => { const c = r.c[k(x)]; return `<span class="pcel">${c ? `<span class="pbar ${c.m ? "m" : ""} ${c.aviso ? "av" : ""}" data-e="${c.e}"></span>` : '<span class="pvac"></span>'}</span>`; }).join("")}
     </button>`;
@@ -671,15 +689,28 @@ function pintarPartitura() {
     return `<button class="plbl" data-act="${r.id}" aria-pressed="${r.id === SEL.act}" ${c ? `data-e="${c.e}"` : ""}>${IC[r.id] || ""}<span>${NCORTO[r.id]}<small>${c ? ELARGO[c.e] : "—"}</small></span></button>`; }).join("");
   const lbls = lblsDe(sel);
   const filasDe = sel => { const evSel = EV[k(sel)]; return R.map(r => { const c = r.c[k(sel)]; if (!c) return "";
-    return `<button class="pfila" data-act="${r.id}" data-e="${c.e}"><i></i><span>${NCORTO[r.id]}${c.aviso ? `<span class="av">⚠ ${esc(c.aviso)}</span>` : ""}</span><b>${c.m ? "★ " : ""}${ELARGO[c.e]}</b><span class="fl">›</span></button>`; }).join("")
-    + (evSel ? `<button class="pfila" data-act="${evSel.id}" data-e="${evSel.e}"><i></i><span>${NCORTO[evSel.id]} a las ${evSel.hora}</span><b>${esc(evSel.txt)}</b><span class="fl">›</span></button>` : ""); };
+    return `<button class="pfila" data-act="${r.id}" data-e="${c.e}"><i></i>
+      <span class="pf-txt"><span class="pf-nom">${IC[r.id] || ""}${NCORTO[r.id]}</span>${c.aviso ? `<span class="av">⚠ ${esc(c.aviso)}</span>` : ""}
+        <span class="pf-cs">${(c.cs || []).map(q => `<span class="pq" data-n="${q.nivel}">${esc(q.label)} <b>${esc(q.val)}</b></span>`).join("")}</span></span>
+      <b>${c.m ? "★ " : ""}${ELARGO[c.e]}</b><span class="fl">›</span></button>`; }).join(""); };
+  // amanecer y atardecer del día elegido, uno al lado del otro
+  const solDe = sel => {
+    // el del día elegido; si ya pasó (o no hay), el siguiente
+    const todos = Object.entries(EV).map(([kk, v]) => ({ ...v, f: kk.split("T")[0] })).sort((x, y) => x.f < y.f ? -1 : 1);
+    const evs = ["amanecer", "atardecer"].map(id => todos.find(v => v.id === id && v.f >= sel.f)).filter(Boolean);
+    if (!evs.length) return "";
+    return `<div class="psoles">${evs.map(v => `<button class="psolc" data-act="${v.id}" data-f="${v.f}" data-e="${v.e}">
+      <span class="ps-ic">${IC[v.id]}</span><span class="ps-t"><span class="ps-n">${v.id === "amanecer" ? "Amanecer" : "Atardecer"} · ${esc(dtxt(v.f))}</span>
+      <b class="ps-h">${v.hora} h</b><span class="ps-e">${esc(v.txt)}</span></span></button>`).join("")}</div>`;
+  };
   const detDe = sel => `<h3>${esc(dtxt(sel.f))}, a las ${sel.h} h · ${Math.round(sel.temp)}°</h3>
       ${filasDe(sel) || '<p class="nada">A esta hora no hay actividades.</p>'}`;
   el.innerHTML = `
     <h2 class="part-tit">¿Qué hacemos?</h2>
     <p class="part-sub">Deslizá las horas y tocá una para ver todo. Las barras con aro son el mejor momento del día.</p>
     <div class="marco"><div class="pscroll"><div class="pcols">${cols}</div></div>
-      <div class="plbls"><div class="cab"><span class="solcab">${IC.amanecer}Sol</span><span class="cab-h">${esc(dtxt(sel.f))}, ${sel.h} h</span></div><div class="plbl-lista">${lbls}</div></div></div>
+      <div class="plbls"><div class="cab"><span class="cab-h">${esc(dtxt(sel.f))}, ${sel.h} h</span></div><div class="plbl-lista">${lbls}</div></div></div>
+    <div class="psol-wrap">${solDe(sel)}</div>
     <div class="pdet">${detDe(sel)}</div>
     <div class="pley" aria-hidden="true">${Object.keys(ELARGO).map(e => `<span data-e="${e}">${ELARGO[e]}</span>`).join("")}</div>`;
   const sc = el.querySelector(".pscroll");
@@ -688,7 +719,10 @@ function pintarPartitura() {
   SEL.fecha = sel.f; SEL.hora = sel.h;
   // al deslizar, la hora elegida es la columna del medio: la derecha y el resumen la acompañan
   const colEls = [...sc.querySelectorAll(".pcol")];
-  const bindFilas = () => el.querySelectorAll(".plbl,.pfila").forEach(b => b.onclick = () => elegir(b.dataset.act));
+  const bindFilas = () => el.querySelectorAll(".plbl,.pfila,.psolc").forEach(b => b.onclick = () => {
+    if (b.classList.contains("psolc")) SEL.fecha = b.dataset.f;
+    elegir(b.dataset.act);
+  });
   const marcar = x => {
     if (x === sel) return;
     sel = x; SEL.fecha = x.f; SEL.hora = x.h;
@@ -696,6 +730,7 @@ function pintarPartitura() {
     el.querySelector(".cab-h").textContent = `${dtxt(x.f)}, ${x.h} h`;
     el.querySelector(".plbl-lista").innerHTML = lblsDe(x);
     el.querySelector(".pdet").innerHTML = detDe(x);
+    el.querySelector(".psol-wrap").innerHTML = solDe(x);
     bindFilas();
   };
   let pend = false, porToque = false;
