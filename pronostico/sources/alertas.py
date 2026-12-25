@@ -87,6 +87,7 @@ def parse_cap(xml_bytes):
     """Devuelve una lista de avisos {evento, titulo, descripcion, nivel, desde,
     hasta, areas[], poligonos[]} de un mensaje CAP."""
     root = ET.fromstring(xml_bytes)
+    enviado = _text(root, "sent")
     out = []
     for info in _find_all(root, "info"):
         if _text(info, "language") and not _text(info, "language").lower().startswith("es"):
@@ -100,7 +101,7 @@ def parse_cap(xml_bytes):
             "titulo": _text(info, "headline") or _text(info, "event"),
             "descripcion": _text(info, "description")[:500],
             "nivel": _nivel(info),
-            "desde": _text(info, "onset") or _text(info, "effective"),
+            "desde": _text(info, "onset") or _text(info, "effective") or enviado,
             "hasta": _text(info, "expires"),
             "areas": areas,
             "poligonos": polys,
@@ -158,8 +159,15 @@ def fetch(now=None, budget_s=70):
 def filtrar(mensajes, now):
     res = {k: [] for k in config.LOCATIONS}
     vistos = set()
-    for avisos in mensajes.values():
+    for url, avisos in mensajes.items():
         for a in avisos:
+            a = {**a, "tipo": "corto" if "cortoplazo" in url else "alerta"}
+            if not a.get("desde"):   # mensajes viejos de la caché: la hora sale del nombre del archivo
+                import re
+                m = re.search(r"(\d{4})_(\d{2})_(\d{2})_(\d{2})(\d{2})", url)
+                if m:
+                    y, mo, d, hh, mi = m.groups()
+                    a["desde"] = f"{y}-{mo}-{d}T{hh}:{mi}:00+00:00"
             hasta = _parse_time(a["hasta"])
             if hasta and hasta < now:
                 continue
@@ -167,7 +175,7 @@ def filtrar(mensajes, now):
                 clave = (loc, a["titulo"], a["nivel"], a["hasta"])
                 if clave not in vistos and toca(a, loc):
                     vistos.add(clave)
-                    res[loc].append({k: a[k] for k in ("evento", "titulo", "descripcion", "nivel", "desde", "hasta")})
+                    res[loc].append({k: a[k] for k in ("evento", "titulo", "descripcion", "nivel", "desde", "hasta", "tipo")})
     for loc in res:
         res[loc].sort(key=lambda a: -NIVELES.get(a["nivel"], 0))
     return res
