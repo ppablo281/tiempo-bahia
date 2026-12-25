@@ -58,6 +58,12 @@ jobs:
               commit -qm "datos $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" data
 
+      - name: Usar la última versión de la página (puede haber cambiado mientras corría)
+        run: |
+          git fetch -q --depth 1 origin main
+          for f in $(git ls-tree -r --name-only FETCH_HEAD docs); do
+            case "$f" in docs/forecast*.json) ;; *) mkdir -p "$(dirname "$f")"; git show "FETCH_HEAD:$f" > "$f" ;; esac
+          done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

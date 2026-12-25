@@ -39,3 +39,10 @@ jobs:
           path: docs
       - id: deploy
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Reintentar si había otra publicación en curso
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 90
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
