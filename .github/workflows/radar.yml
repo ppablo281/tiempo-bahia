@@ -41,6 +41,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # si el ciclo se cayó, espero un rato para no quedar en un bucle de fallas
+          if [ "${{ job.status }}" != "success" ]; then sleep 240; fi
           esperando=0
           for st in queued pending waiting requested; do
             n=$(gh run list --workflow radar.yml --status $st --json databaseId -q length)
