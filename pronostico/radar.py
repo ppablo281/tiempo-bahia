@@ -180,17 +180,25 @@ def _glm_hora(key):
     return datetime(y, 1, 1, hh, mm, ss, tzinfo=timezone.utc) + timedelta(days=doy - 1)
 
 
-def _glm_archivo(key):
-    """Rayos (flashes) de un archivo GLM de 20 s, sólo los de nuestra zona. Usa la memoria."""
-    import netCDF4
-    d = MEMORIA / "glm"
-    d.mkdir(parents=True, exist_ok=True)
-    c = d / (Path(key).name + ".json")
+def _glm_bajar(key):
+    """Baja un archivo GLM (en paralelo: sólo red, nada de netCDF)."""
+    c = MEMORIA / "glm" / (Path(key).name + ".json")
     if c.exists():
-        return json.loads(c.read_text())
+        return key, None
     r = _s.get(f"{BUCKET}/{key}", timeout=60)
     r.raise_for_status()
-    with netCDF4.Dataset("glm", memory=r.content) as ds:
+    return key, r.content
+
+
+def _glm_leer(key, contenido):
+    """Rayos (flashes) de un archivo GLM de 20 s, sólo los de nuestra zona. Usa la memoria.
+    Se llama de a uno: la librería netCDF/HDF5 no se banca varios hilos a la vez."""
+    import netCDF4
+    d = MEMORIA / "glm"
+    c = d / (Path(key).name + ".json")
+    if contenido is None:
+        return json.loads(c.read_text())
+    with netCDF4.Dataset("glm", memory=contenido) as ds:
         lat = np.asarray(ds["flash_lat"][:], dtype="float64")
         lon = np.asarray(ds["flash_lon"][:], dtype="float64")
     m = (lat >= SUR - 0.5) & (lat <= NORTE + 0.5) & (lon >= OESTE - 0.5) & (lon <= ESTE + 0.5)
@@ -206,10 +214,13 @@ def rayos():
     desde = datetime.now(timezone.utc) - timedelta(minutes=RAYOS_MIN)
     keys = [k for _, k in listar("GLM-L2-LCFA", desde - timedelta(minutes=1))
             if _glm_hora(k) >= desde]
+    (MEMORIA / "glm").mkdir(parents=True, exist_ok=True)
     out = []
     with ThreadPoolExecutor(8) as ex:
-        for r in ex.map(lambda k: _ok(_glm_archivo, k), keys):
-            out += r or []
+        bajados = list(ex.map(lambda k: _ok(_glm_bajar, k), keys))
+    for b in bajados:
+        if b:
+            out += _ok(_glm_leer, *b) or []
     # limpiar memoria vieja
     for p in (MEMORIA / "glm").glob("*.json") if (MEMORIA / "glm").exists() else []:
         if p.stat().st_mtime < time.time() - 3600:
