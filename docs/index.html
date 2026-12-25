@@ -395,6 +395,50 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .ps-n{font-size:.72rem;font-weight:700;opacity:.9}
 .ps-h{font-size:1.35rem;font-stretch:110%;font-variant-numeric:tabular-nums}
 .ps-e{font-size:.82rem;font-weight:700}
+
+/* secciones */
+.vista{display:none}
+.vista.on{display:block}
+#app{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:1500;display:grid;grid-template-columns:repeat(6,1fr);
+  background:#F6F8F5ee;backdrop-filter:blur(10px);border-top:1px solid #D5DED8;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.tabs button{all:unset;cursor:pointer;position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px;border-radius:12px;color:var(--suave)}
+.tabs button svg{width:24px;height:24px}
+.tabs button span{font-size:.64rem;font-weight:700;text-align:center;line-height:1.05}
+.tabs button[aria-current="true"]{color:var(--tinta);background:#E4E0F3}
+.tabs button:focus-visible{outline:2px solid var(--tinta);outline-offset:-2px}
+.tab-punto{position:absolute;top:4px;right:calc(50% - 16px);width:9px;height:9px;border-radius:50%;background:#C8610C;border:2px solid #F6F8F5}
+.vista[data-v="hacemos"] .part-tit,.vista[data-v="finde"] h2:first-child{margin-top:8px}
+.vista[data-v="radar"] .radar{margin-top:6px}
+
+/* finde */
+.finde-total{position:relative;margin:10px 0 14px;padding:16px 16px 18px;border-radius:20px;color:#fff;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--e) 75%,#fff),var(--e));box-shadow:0 14px 30px -16px var(--e)}
+.finde-total.vacio{background:#DCE4DD;color:var(--texto);box-shadow:none}
+.ft-et{display:block;font-size:.8rem;font-weight:700;opacity:.9}
+.ft-ver{display:block;font-size:2.1rem;font-stretch:115%;font-weight:800;line-height:1.05;margin:4px 0 6px}
+.ft-frase{display:block;font-size:.95rem;font-weight:600;max-width:80%}
+.ft-nota{position:absolute;right:16px;top:14px;font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums}
+.ft-nota small{font-size:.75rem;opacity:.8}
+.fdias{display:grid;gap:12px}
+@media (min-width:640px){.fdias{grid-template-columns:1fr 1fr}}
+.fd{background:#fff;border-radius:18px;padding:14px;border-top:6px solid var(--e,#B9C7BF)}
+.fd.falta{border-top-color:#C9D3CC;color:var(--suave)}
+.fd h3{margin:0;font-size:1.1rem}
+.fd-cab{display:flex;justify-content:space-between;align-items:baseline}
+.fd-conf{font-size:.72rem;color:var(--suave);font-weight:700}
+.fd-ver{margin:2px 0 8px;font-size:1.4rem;font-weight:800;color:var(--e);font-stretch:110%}
+.fd-top{font-size:.7rem;color:#fff;background:var(--e);border-radius:99px;padding:2px 8px;vertical-align:middle}
+.fd-datos{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.88rem;align-items:center}
+.fd-datos span{display:flex;align-items:center;gap:4px}
+.fd-datos svg.icono{width:24px;height:24px}
+.fd-lista{list-style:none;margin:10px 0 0;padding:0}
+.fd-lista li{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid #EEF2EF;font-size:.9rem}
+.fd-lista li span{display:flex;align-items:center;gap:6px}
+.fd-lista svg{width:18px;height:18px}
+.fd-lista b{color:var(--e)}
+.fd-av{margin:8px 0 0;font-size:.82rem;font-weight:700;color:#8E2420}
+.fd-ver-mas{all:unset;cursor:pointer;margin-top:10px;font-weight:700;font-size:.85rem;color:var(--tinta)}
 </style>
 </head>
 <body>
@@ -590,6 +634,13 @@ function aplicarNowcast(idx) {
   if (!idx || !idx.puntos || !idx.puntos[F.loc]) { window.NOW = null; pintarNowcast(); return; }
   const edad = (Date.now() - new Date(idx.generado).getTime()) / 60000;
   window.NOW = edad <= 40 ? { ...idx.puntos[F.loc], edad: Math.round(edad), ok: idx.rayos_ok, img: idx.ultima_imagen } : null;
+  // alertas del SMN más frescas (el radar las revisa cada 10 minutos)
+  if (edad <= 40 && idx.alertas && idx.alertas[F.loc] && new Date(idx.generado) > new Date(F.generado || F.emitido)) {
+    F.alertas = idx.alertas[F.loc];
+    const box = $("#alertas-box"); if (box) box.innerHTML = alertasHTML(F);
+    const t = document.querySelector('.tabs button[data-v="hoy"]');
+    if (t) { const p = t.querySelector(".tab-punto"); if (F.alertas.length && !p) t.insertAdjacentHTML("beforeend", '<i class="tab-punto" aria-label="hay alertas"></i>'); if (!F.alertas.length && p) p.remove(); }
+  }
   pintarNowcast();
   pintarPartitura();
   pintarAct();
@@ -618,7 +669,7 @@ function pintarNowcast() {
   }
   if (!msgs.length) msgs.push(`<b>Sin lluvia ni rayos cerca</b><span>Nada en camino para las próximas 2 horas.</span>`);
   el.innerHTML = `<div class="nowc" data-n="${nivel}">${msgs.map(m => `<p>${m}</p>`).join("")}
-    <small>Satélite GOES-19, imagen de las ${fmt(N.img, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} · se actualiza cada 10 minutos · <a href="#radar">ver radar</a></small></div>`;
+    <small>Satélite GOES-19, imagen de las ${fmt(N.img, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} · se actualiza cada 10 minutos · <a href="#" data-ir="radar">ver radar</a></small></div>`;
 }
 // corrige las horas cercanas de la grilla con lo que ve el satélite (sólo para peor)
 const ORDEN_E = ["exc", "mb", "bueno", "regular", "malo", "imposible"];
@@ -1063,6 +1114,126 @@ async function iniciarRadar(F) {
 }
 
 /* ---------- render ---------- */
+
+/* ---------- barra de secciones abajo ---------- */
+const TI = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const TABS = [
+  { v: "hoy", n: "Hoy", ic: TI('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>') },
+  { v: "hacemos", n: "¿Qué hacemos?", ic: TI('<path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="1.6"/>') },
+  { v: "finde", n: "Finde", ic: TI('<path d="M3 20h18"/><path d="M5 20c1-4 3.5-6 7-6s6 2 7 6"/><path d="M12 14V4l6 3-6 3"/>') },
+  { v: "radar", n: "Radar", ic: TI('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/>') },
+  { v: "dias", n: "Días", ic: TI('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>') },
+  { v: "mas", n: "Más", ic: TI('<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>') },
+];
+let VISTA = (() => { try { const v = localStorage.getItem("vista"); return TABS.some(t => t.v === v) ? v : "hoy"; } catch (e) { return "hoy"; } })();
+function mostrarVista(v, arriba) {
+  VISTA = v;
+  try { localStorage.setItem("vista", v); } catch (e) {}
+  document.querySelectorAll(".vista").forEach(x => x.classList.toggle("on", x.dataset.v === v));
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.v === v));
+  if (v === "radar" && R.mapa) setTimeout(() => R.mapa.invalidateSize(), 30);
+  if (v === "finde") pintarFinde();
+  if (v === "hacemos") pintarPartitura();
+  if (arriba) window.scrollTo({ top: 0 });
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest(".tabs button");
+  if (b) mostrarVista(b.dataset.v, true);
+  const ir = e.target.closest("[data-ir]");
+  if (ir) { e.preventDefault(); mostrarVista(ir.dataset.ir, true); }
+});
+
+
+/* ---------- escapada de fin de semana a Monte Hermoso ---------- */
+let FMH = null;
+async function datosMH() {
+  if (window.F && window.F.loc === "mh") return window.F;
+  if (window.__DEMO__) return window.__DEMO__.mh;
+  if (FMH && Date.now() - FMH.t < 10 * 60e3) return FMH.F;
+  const F = await (await fetch("forecast-mh.json?" + Date.now(), { cache: "no-store" })).json();
+  FMH = { F, t: Date.now() };
+  return F;
+}
+const notaEsc = n => n >= 88 ? "exc" : n >= 75 ? "mb" : n >= 60 ? "bueno" : n >= 45 ? "regular" : n >= 25 ? "malo" : "imposible";
+const FRASE_FINDE = { exc: "¡Sí! Armá el bolso.", mb: "Sí, pinta muy bien.", bueno: "Puede estar lindo, con algún pero.",
+  regular: "Mitad y mitad: hay cosas en contra.", malo: "Mejor otro finde.", imposible: "Ni lo pienses." };
+function topProm(horas, n) {
+  const v = (horas || []).map(h => h.escala ? h.escala.nota : 0).sort((a, b) => b - a).slice(0, n);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+function diasFinde(hoyISO) {
+  const d = new Date(hoyISO + "T12:00:00-03:00"), dow = d.getUTCDay();   // 0 dom … 6 sáb
+  const mas = k => isoLocal(new Date(d.getTime() + k * 864e5));
+  if (dow === 6) return [hoyISO, mas(1)];
+  if (dow === 0) return [hoyISO];
+  return [mas(6 - dow), mas(7 - dow)];
+}
+async function pintarFinde() {
+  const el = $("#finde");
+  if (!el) return;
+  let F;
+  try { F = await datosMH(); } catch (e) { el.innerHTML = `<p class="nota">No pude cargar el pronóstico de Monte Hermoso.</p>`; return; }
+  const hoy = isoLocal(new Date(F.emitido));
+  const fechas = diasFinde(hoy);
+  const act = id => (F.actividades || []).find(a => a.id === id);
+  const diaAct = (id, f) => { const a = act(id); return a && a.dias.find(x => x.fecha === f); };
+  const NDIA = f => { const x = new Date(f + "T12:00:00-03:00"); return ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][x.getUTCDay()]; };
+  const filas = fechas.map(f => {
+    const d = F.dias.find(x => x.fecha === f);
+    if (!d) return { f, falta: true };
+    const mar = diaAct("mar", f), cam = diaAct("caminata", f), tej = diaAct("tejo", f), atd = diaAct("atardecer", f);
+    const partes = [[topProm(mar && mar.horas, 4), 0.55], [topProm(cam && cam.horas, 3), 0.25], [topProm(tej && tej.horas, 3), 0.2]].filter(p => p[0] != null);
+    const peso = partes.reduce((a, p) => a + p[1], 0);
+    const nota = peso ? Math.round(partes.reduce((a, p) => a + p[0] * p[1], 0) / peso) : null;
+    const k = Math.round((new Date(f + "T12:00:00-03:00") - new Date(F.emitido)) / 864e5);
+    const al = (F.alertas || []).filter(a => { const h = new Date(a.hasta), de = a.desde ? new Date(a.desde) : new Date();
+      return isoLocal(de) <= f && isoLocal(h) >= f; });
+    return { f, d, mar, cam, atd, nota, e: nota != null ? notaEsc(nota) : null, conf: k <= 1 ? "alta" : k <= 3 ? "media" : "baja", al };
+  });
+  const ok = filas.filter(x => !x.falta && x.nota != null);
+  const faltan = filas.filter(x => x.falta);
+  const total = ok.length ? Math.round(ok.reduce((a, x) => a + x.nota, 0) / ok.length) : null;
+  const eT = total != null ? notaEsc(total) : null;
+  const mejor = ok.length > 1 ? ok.slice().sort((a, b) => b.nota - a.nota)[0] : null;
+  const diaHTML = x => {
+    if (x.falta) return `<div class="fd falta"><h3>${NDIA(x.f)} ${+x.f.slice(8)}</h3><p>Todavía está fuera del pronóstico (llega a 5 días). Aparece ${NDIA(isoLocal(new Date(new Date(x.f + "T12:00:00-03:00").getTime() - 4 * 864e5))).toLowerCase()}.</p></div>`;
+    const d = x.d;
+    const olas = x.mar && x.mar.aviso ? `<p class="fd-av">⚠ ${esc(x.mar.aviso)}</p>` : "";
+    const al = x.al.map(a => `<p class="fd-av">⚠ ${esc(frase(a.nivel))}: ${esc(frase(a.tipo === "corto" ? a.descripcion : a.evento))}</p>`).join("");
+    return `<div class="fd" data-e="${x.e}">
+      <div class="fd-cab"><h3>${NDIA(x.f)} ${+x.f.slice(8)}</h3><span class="fd-conf">confianza ${x.conf}</span></div>
+      <p class="fd-ver">${ELARGO[x.e]}${mejor && mejor.f === x.f ? ' <span class="fd-top">el mejor día</span>' : ""}</p>
+      <div class="fd-datos">
+        <span>${icono(d.cond, true)}<b>${d.tmax}°</b> / ${d.tmin}°</span>
+        <span>💧 <b>${d.prob_lluvia}%</b>${d.lluvia_mm >= 0.5 ? ` · ${String(d.lluvia_mm).replace(".", ",")} mm` : ""}</span>
+        <span>💨 <b>${d.viento_max}</b> km/h${d.rafaga_max ? `, ráf. ${d.rafaga_max}` : ""}</span>
+      </div>
+      <ul class="fd-lista">
+        ${x.mar ? `<li><span>${IC.mar}Playa</span><b data-e="${x.mar.escala ? x.mar.escala.id : ""}">${x.mar.mejor ? "★ " + esc(x.mar.mejor) : "sin buen horario"}</b></li>` : ""}
+        ${x.cam ? `<li><span>${IC.caminata}Caminata</span><b data-e="${x.cam.escala ? x.cam.escala.id : ""}">${x.cam.mejor ? "★ " + esc(x.cam.mejor) : "sin buen horario"}</b></li>` : ""}
+        ${x.atd ? `<li><span>${IC.atardecer}Atardecer ${esc(d.sol_pone)}</span><b data-e="${x.atd.escala ? x.atd.escala.id : ""}">${esc(x.atd.escala ? x.atd.escala.txt : "")}</b></li>` : ""}
+      </ul>
+      ${olas}${al}
+      <button class="fd-ver-mas" data-f="${x.f}">Ver hora por hora ›</button>
+    </div>`;
+  };
+  el.innerHTML = `
+    <h2>Escapada a Monte Hermoso</h2>
+    <p class="nota">Puntúo el fin de semana completo: playa, caminata y tejo en sus mejores horas, más lluvia, viento y alertas.</p>
+    ${eT ? `<div class="finde-total" data-e="${eT}">
+      <span class="ft-et">Fin de semana del ${+fechas[0].slice(8)}${fechas[1] ? ` y ${+fechas[1].slice(8)}` : ""}</span>
+      <b class="ft-ver">${ELARGO[eT]}</b>
+      <span class="ft-frase">${FRASE_FINDE[eT]}${mejor ? ` El mejor día es el ${NDIA(mejor.f).toLowerCase()}.` : ""}${faltan.length ? " (Por ahora, con un solo día a la vista.)" : ""}</span>
+      <span class="ft-nota">${total}<small>/100</small></span>
+    </div>` : `<div class="finde-total vacio"><b class="ft-ver">Todavía es temprano</b><span class="ft-frase">El fin de semana entra en el pronóstico unos días antes. Volvé a mirar más cerca de la fecha.</span></div>`}
+    <div class="fdias">${filas.map(diaHTML).join("")}</div>
+    <p class="nota">La confianza baja cuanto más lejos está el día: a 4 días los modelos todavía pueden cambiar bastante.</p>`;
+  el.querySelectorAll(".fd-ver-mas").forEach(b => b.onclick = () => {
+    if (LOC !== "mh") { LOC = "mh"; try { localStorage.setItem("loc", "mh"); } catch (e) {} history.replaceState(null, "", "#mh"); SEL = { act: "mar", fecha: b.dataset.f, hora: 12 }; VISTA = "hacemos"; cargar(); return; }
+    SEL.fecha = b.dataset.f; SEL.hora = 12; mostrarVista("hacemos", true);
+  });
+}
+
 function render(F) {
   window.F = F;
   document.title = `El tiempo en ${F.lugar}`;
@@ -1106,17 +1277,9 @@ function render(F) {
     <span class="emitido">Pronóstico de las ${F.emitido_local.split(" ")[1]} h</span>
   </header>
 
-  ${alertasHTML(F)}
+<div class="vista" data-v="hoy">
+  <div id="alertas-box">${alertasHTML(F)}</div>
   <section id="nowcast" aria-live="polite"></section>
-
-  <section id="partitura" aria-label="¿Qué hacemos?"></section>
-  <div class="hoja" id="hoja" hidden>
-    <div class="hoja-fondo" data-cerrar></div>
-    <div class="hoja-caja" role="dialog" aria-modal="true" aria-label="Detalle de la actividad">
-      <div class="hoja-asa" data-cerrar aria-hidden="true"></div>
-      <div id="act"></div>
-    </div>
-  </div>
 
   <section class="ahora" aria-label="Ahora">
     <div class="temp">${Math.round(o && o.temp != null && o.hace_min < 90 ? o.temp : a.temp)}<sup>°</sup></div>
@@ -1140,6 +1303,14 @@ function render(F) {
 
   <p class="texto">${F.texto}</p>
 
+  </div>
+  <div class="vista" data-v="hacemos">
+  <section id="partitura" aria-label="¿Qué hacemos?"></section>
+  </div>
+  <div class="vista" data-v="finde">
+  <section id="finde" aria-label="Escapada de fin de semana"></section>
+  </div>
+  <div class="vista" data-v="radar">
   <section class="radar" id="radar" aria-label="Radar de lluvia">
     <h2>Radar de lluvia</h2>
     <p class="nota">Lluvia y rayos vistos por satélite en la última hora y media, y hacia dónde van en las próximas 2 horas.</p>
@@ -1165,6 +1336,8 @@ function render(F) {
     <p class="rnota" id="rnota">Fuente: satélite NOAA GOES-19, cada 10 minutos. La lluvia se estima con la temperatura de las nubes y los rayos los detecta el sensor GLM del mismo satélite. No es un radar en tierra.</p>
   </section>
 
+  </div>
+  <div class="vista" data-v="dias">
   <h2>Próximos días</h2>
   <table class="dias">
     ${F.dias.map((d, i) => `<tr>
@@ -1189,6 +1362,8 @@ function render(F) {
     </div>
   </details>
 
+  </div>
+  <div class="vista" data-v="mas">
   <h2>Cómo armo este pronóstico</h2>
   <p class="nota">${F.loc === "mh" ? "Bajo las salidas crudas de los modelos numéricos y las mezclo. Monte Hermoso no tiene estación con datos abiertos, así que no hay corrección con mediciones; las olas salen del modelo NOAA WAVEWATCH III, la temperatura del agua del GFS y las mareas del modelo EOT20 (DGFI-TUM)." : "Bajo las salidas crudas de los modelos numéricos, las mezclo con más peso para los que vienen acertando en Bahía Blanca y las corrijo con lo que mide la estación del aeropuerto."} La probabilidad de lluvia sale de ${ens ? "los escenarios del ensamble GEFS" : "cuántos modelos coinciden"}.</p>
   <ul class="modelos">
@@ -1229,7 +1404,19 @@ function render(F) {
     </tbody></table>` : ""}
   ${v.acierto_lluvia_dias != null ? `<p class="nota" style="margin-top:14px">Días en que acerté si llovía o no: ${v.acierto_lluvia_dias}%.</p>` : ""}
 
-  <p class="pie">Datos: SMN Argentina (WRF, CC BY 2.5 AR), ECMWF (IFS y AIFS, CC BY 4.0), NOAA (GFS y GEFS) y reportes METAR de la estación Bahía Blanca Aero. Se actualiza cada hora. Es un pronóstico casero: ante alertas, seguí al SMN.</p>`;
+  <p class="pie">Datos: SMN Argentina (WRF, CC BY 2.5 AR), ECMWF (IFS y AIFS, CC BY 4.0), NOAA (GFS y GEFS) y reportes METAR de la estación Bahía Blanca Aero. Se actualiza cada hora. Es un pronóstico casero: ante alertas, seguí al SMN.</p>
+  </div>
+  <div class="hoja" id="hoja" hidden>
+    <div class="hoja-fondo" data-cerrar></div>
+    <div class="hoja-caja" role="dialog" aria-modal="true" aria-label="Detalle de la actividad">
+      <div class="hoja-asa" data-cerrar aria-hidden="true"></div>
+      <div id="act"></div>
+    </div>
+  </div>
+
+  <nav class="tabs" aria-label="Secciones">
+    ${TABS.map(t => `<button data-v="${t.v}" aria-current="${t.v === VISTA}">${t.ic}<span>${t.n}</span>${t.v === "hoy" && (F.alertas || []).length ? '<i class="tab-punto" aria-label="hay alertas"></i>' : ""}</button>`).join("")}
+  </nav>`;
 }
 
 const ARCH = { bb: "forecast.json", mh: "forecast-mh.json" };
@@ -1245,6 +1432,7 @@ async function cargar() {
     const F = window.__DEMO__ ? window.__DEMO__[LOC] :
       await (await fetch(ARCH[LOC] + "?" + Date.now(), { cache: "no-store" })).json();
     render(F);
+    mostrarVista(VISTA);
     pintarPartitura();
     pintarAct();
     iniciarRadar(F);

@@ -9,7 +9,7 @@ on:
     - cron: "40 * * * *"     # respaldo por si la cadena se corta
   push:
     branches: [main]
-    paths: ["pronostico/radar.py", ".github/workflows/radar.yml"]
+    paths: ["pronostico/radar.py", "pronostico/sources/alertas.py", ".github/workflows/radar.yml"]
 
 permissions:
   contents: write
@@ -30,7 +30,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Instalar dependencias
-        run: pip install numpy xarray netCDF4 h5netcdf requests pillow opencv-python-headless
+        run: pip install numpy pandas xarray netCDF4 h5netcdf requests pillow opencv-python-headless
       - name: Radar en ciclo (cada 10 minutos)
         env:
           GITHUB_TOKEN: ${{ github.token }}

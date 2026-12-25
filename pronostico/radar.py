@@ -420,6 +420,14 @@ def una_vez():
     except Exception:
         log(f"[radar] no pude resumir las ciudades:\n{traceback.format_exc()}")
         puntos = {}
+    # alertas del SMN cada 10 minutos (los avisos a corto plazo duran pocas horas)
+    try:
+        from .sources import alertas as AL
+        AL.CACHE = MEMORIA / "cap_cache.json"
+        alertas = AL.fetch(budget_s=45)
+    except Exception:
+        log(f"[alertas] falló:\n{traceback.format_exc()}")
+        alertas = None
     (SALIDA / "index.json").write_text(json.dumps({
         "generado": ahora.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "ultima_imagen": ult.strftime("%Y-%m-%dT%H:%MZ"),
@@ -430,6 +438,7 @@ def una_vez():
         "rayos_min": RAYOS_MIN,
         "rayos_ok": n_glm > 0,
         "puntos": puntos,
+        "alertas": alertas,
         "fuente": "NOAA GOES-19 banda 13 (nubes); lluvia estimada; pronóstico por flujo óptico",
     }))
     # limpiar memoria vieja
