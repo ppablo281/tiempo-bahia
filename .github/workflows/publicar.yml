@@ -1,0 +1,41 @@
+name: Publicar la app
+
+# Cuando sólo cambia la página (docs/), la publica en un minuto con el último
+# pronóstico ya emitido, sin esperar a la corrida de los modelos.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", ".github/workflows/publicar.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Traer el último pronóstico publicado
+        run: |
+          base="https://ppablo281.github.io/tiempo-bahia"
+          for f in forecast.json forecast-mh.json; do
+            curl -fsSL --retry 3 "$base/$f?$(date +%s)" -o "docs/$f"
+          done
+          ls -l docs/forecast*.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4

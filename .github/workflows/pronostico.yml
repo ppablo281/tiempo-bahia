@@ -6,7 +6,7 @@ on:
   workflow_dispatch:        # botón para correrlo a mano
   push:                     # cada cambio al código se publica enseguida
     branches: [main]
-    paths: ["pronostico/**", "docs/**", "requirements.txt", ".github/workflows/**"]
+    paths: ["pronostico/**", "requirements.txt", ".github/workflows/pronostico.yml"]
 
 permissions:
   contents: write
