@@ -305,8 +305,8 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 /* radar estilo app */
 .rmarco{position:relative;margin-top:10px;border-radius:18px;overflow:hidden;background:#0d1714;box-shadow:0 10px 30px -14px #0b201a}
 .rmarco #mapa{height:min(70vh,480px);border:0;border-radius:0;margin:0;background:#0d1714}
-.rtop{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;z-index:1001;pointer-events:none}
-.rchip{pointer-events:auto;background:#0f1c18e6;color:#fff;border-radius:14px;padding:7px 11px;display:flex;flex-direction:column;gap:2px;backdrop-filter:blur(6px)}
+.rtop{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:flex-end;align-items:flex-start;gap:8px;z-index:1001;pointer-events:none}
+.rchip{pointer-events:auto;margin-right:auto;background:#0f1c18e6;color:#fff;border-radius:14px;padding:7px 11px;display:flex;flex-direction:column;gap:2px;backdrop-filter:blur(6px)}
 .rchip b{font-size:1.15rem;font-variant-numeric:tabular-nums;line-height:1.1}
 .rchip .rtag{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:99px;background:#2e6b52;color:#fff;align-self:flex-start}
 .rchip .rtag.pron{background:#7a5bd6}
@@ -522,6 +522,100 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .hh-cs{display:flex;flex-wrap:wrap;gap:4px}
 .hh-act .av{font-size:.75rem;color:var(--alerta);font-weight:700}
 .hoja-ic svg.icono{width:30px;height:30px}
+
+/* ===== cada pestaña a pantalla completa en el teléfono ===== */
+:root{--alto:600px}
+.vista[data-v="hacemos"].on{display:flex;flex-direction:column;height:var(--alto)}
+.vista[data-v="hacemos"] #partitura{flex:1;display:flex;flex-direction:column;min-height:0}
+#partitura .marco{flex:1;min-height:0}
+#partitura .pscroll{height:100%}
+#partitura .pcols{height:100%;align-items:stretch}
+#partitura .pcol{height:100%}
+#partitura .pcel{flex:1;height:auto;min-height:34px;max-height:84px}
+#partitura .plbls{display:flex;flex-direction:column}
+#partitura .plbl-lista{flex:1;display:flex;flex-direction:column}
+#partitura .plbl{flex:1;height:auto;min-height:34px;max-height:84px;font-size:.8rem}
+#partitura .plbl small{font-size:.7rem}
+#partitura .pbar{height:14px;width:44px}
+#partitura .pbar.m{height:20px}
+#partitura .pcol .hd{height:86px}
+#partitura .plbls .cab{height:86px}
+#partitura .pcol .hd svg.icono{width:26px;height:26px}
+#partitura .pcol .hd .t{font-size:1rem}
+#partitura .psol-wrap{flex:none}
+#partitura .psoles{margin-top:10px}
+.ayuda{font-size:.78rem;color:var(--suave);text-align:center;margin:8px 0 0}
+.dia-fila{cursor:pointer}
+.dia-fila:focus-visible{outline:2px solid var(--tinta)}
+.dias .fl-d{width:14px;color:var(--suave);font-size:1.1rem;text-align:right}
+.vista[data-v="dias"] h2:first-child{margin-top:4px}
+.leer{all:unset;cursor:pointer;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;align-items:center;margin:12px 0 0;padding:12px 14px;border-radius:14px;background:#fff;font-weight:700;font-size:.92rem}
+.sol-dia{font-size:.85rem;color:var(--suave);margin:0 0 8px}
+.hoja .texto{font-size:1rem;line-height:1.55}
+.hoja .wrap-horas{margin:0}
+/* radar: el mapa ocupa la pantalla */
+.vista[data-v="radar"].on{display:flex;flex-direction:column;height:var(--alto)}
+.vista[data-v="radar"] .radar{flex:1;display:flex;flex-direction:column;min-height:0;margin:0}
+.vista[data-v="radar"] .radar > h2,.vista[data-v="radar"] .radar > .nota,.vista[data-v="radar"] .rley2,.vista[data-v="radar"] .rnota{display:none}
+.vista[data-v="radar"] .rmarco{flex:1;min-height:0;margin-top:0}
+.vista[data-v="radar"] .rmarco #mapa{height:100%}
+.vista[data-v="radar"] .rescala{flex:none;margin-top:8px}
+.rinfo{all:unset;cursor:pointer;pointer-events:auto;width:32px;height:32px;border-radius:50%;background:#0f1c18e6;color:#fff;display:grid;place-items:center;font-weight:800;font-size:.9rem}
+
+.vista[data-v="finde"].on{display:flex;flex-direction:column;height:var(--alto)}
+.vista[data-v="finde"] #finde{flex:1;display:flex;flex-direction:column;min-height:0}
+.finde-total{margin:4px 0 10px;padding:14px 14px 16px}
+.ft-ver{font-size:1.9rem}
+.fdias2{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fdc{all:unset;cursor:pointer;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;background:#fff;border-radius:18px;padding:12px;border-top:6px solid var(--e,#C9D3CC);min-width:0}
+.fdc:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.fdc.falta{color:var(--suave)}
+.fdc-cab{display:flex;justify-content:space-between;align-items:center}
+.fdc-dia{font-size:1.02rem}
+.fdc-ver{font-size:1.3rem;font-weight:800;color:var(--e);font-stretch:108%;line-height:1.1}
+.fdc-t{display:flex;align-items:center;gap:4px;font-size:.95rem}
+.fdc-t svg.icono{width:30px;height:30px}
+.fdc-l{display:flex;align-items:center;gap:4px;font-size:.8rem;color:var(--texto)}
+.fdc-l svg{width:16px;height:16px;flex:none}
+.fdc-conf{margin-top:auto;font-size:.7rem;color:var(--suave);font-weight:700}
+.hoja .fd{background:none;padding:0;border:0}
+
+.alertas{gap:6px;margin:6px 0 0}
+.alerta-c{all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;border-left:5px solid}
+.alerta-c[data-n="amarillo"]{background:#FFF6D6;border-color:#E2B320}.alerta-c[data-n="naranja"]{background:#FFE7D2;border-color:#E07A1F}.alerta-c[data-n="rojo"]{background:#FDDCD8;border-color:#C9302C}
+.alerta-c .pill{flex:none;font-size:.66rem;font-weight:800;padding:2px 7px;border-radius:99px;color:#fff}
+.alerta-c[data-n="amarillo"] .pill{background:#B98A00}.alerta-c[data-n="naranja"] .pill{background:#C8610C}.alerta-c[data-n="rojo"] .pill{background:#B3261E}
+.ac-txt{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.2}
+.ac-txt b{font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ac-txt span{font-size:.8rem;font-weight:700}
+.ac-txt span.ya{color:#B3261E}
+.alerta-c .fl{color:var(--suave)}
+.pill-g{font-size:.72rem;font-weight:800;padding:3px 9px;border-radius:99px;color:#fff;background:#B98A00}
+.pill-g[data-n="naranja"]{background:#C8610C}.pill-g[data-n="rojo"]{background:#B3261E}
+.alerta-det .al-que{display:block;font-size:1.05rem;margin-bottom:6px}
+.alerta-det p{font-size:.92rem}
+.ft-et{padding-right:84px}
+.fdc-sep{height:1px;background:#EEF2EF;margin:2px 0}
+.fdc-r{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;gap:4px}
+.fdc-r span{display:flex;align-items:center;gap:4px;color:var(--suave)}
+.fdc-r svg{width:15px;height:15px}
+.fdc-r b{color:var(--e,var(--texto));font-size:.8rem;text-align:right}
+.fdc-av{font-size:.74rem;font-weight:700;color:#8E2420}
+.vista[data-v="hoy"] .sinalerta{margin:6px 0 0}
+.vista[data-v="hoy"] .ahora{margin-top:8px}
+
+.vista[data-v="hoy"] .ahora{margin:10px 0 4px;gap:2px 14px}
+.vista[data-v="hoy"] .temp{font-size:clamp(4rem,17vw,6.5rem)}
+.vista[data-v="hoy"] .estado svg.icono{width:44px;height:44px}
+.vista[data-v="hoy"] .estado b{font-size:1.05rem}
+.vista[data-v="hoy"] .estado span{font-size:.86rem;line-height:1.35}
+.vista[data-v="hoy"] .medido{font-size:.76rem;margin-top:4px}
+.vista[data-v="hoy"] .termo-wrap{margin-top:6px}
+.vista[data-v="hoy"] .termo svg{height:170px;width:auto}
+.vista[data-v="hoy"] .leyenda{font-size:.7rem;margin-top:4px}
+.vista[data-v="hoy"] .leer{margin-top:8px;padding:10px 12px}
+.vista[data-v="hoy"] .nowc{margin:6px 0 0;padding:9px 12px}
+.vista[data-v="hoy"] .nowc p span{font-size:.82rem}
 </style>
 </head>
 <body>
@@ -873,7 +967,7 @@ function pintarPartitura() {
     <div class="marco"><div class="pscroll"><div class="pcols">${cols}</div></div>
       <div class="plbls"><div class="cab"><span class="cab-h">${esc(dtxt(sel.f))}, ${sel.h} h</span></div><div class="plbl-lista">${lbls}</div></div></div>
     <div class="psol-wrap">${solDe(sel)}</div>
-    <p class="part-ayuda">Tocá una hora para ver todos los datos, o una actividad para su detalle.</p>
+
     `;
   const sc = el.querySelector(".pscroll");
   if (sl != null) sc.scrollLeft = sl;
@@ -946,6 +1040,14 @@ function pintarPartitura() {
 
 /* ---------- hoja de detalle (sube desde abajo) ---------- */
 let HOJA_MODO = "act";
+// ventana emergente genérica: html (string) y una función opcional para enganchar botones
+function popup(html, enganchar) {
+  abrirHoja(() => {
+    const A = $("#act");
+    A.innerHTML = `<div class="hoja-top">${html.titulo}<button class="hoja-x" data-cerrar aria-label="Cerrar">✕</button></div>${html.cuerpo}`;
+    if (enganchar) enganchar(A);
+  });
+}
 function abrirHoja(pintar) {
   const h = $("#hoja");
   if (pintar) { HOJA_MODO = "hora"; pintar(); } else { HOJA_MODO = "act"; pintarAct(); }
@@ -1076,30 +1178,37 @@ function rangoAlerta(a) {   // {dia, rango, ahora, avance}
   return { dia: cap(D.dia) + " " + D.hora + " h", rango: `hasta ${H.dia} ${H.hora} h` };
 }
 const frase = t => { t = String(t || "").toLowerCase().trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+function alertaQue(a) {
+  const corto = a.tipo === "corto";
+  const fen = corto ? (a.descripcion || a.evento) : (a.evento || a.titulo);
+  return frase(String(fen).replace(/^aviso (amarillo|naranja|rojo) por /i, "").replace(/ocasional caida/i, "ocasional caída").replace(/rafagas/i, "ráfagas"));
+}
 function alertasHTML(F) {
   const A = F.alertas || [];
   if (!A.length) return `<p class="sinalerta">Sin alertas del Servicio Meteorológico Nacional para ${esc(F.lugar)}.</p>`;
-  return `<div class="alertas">${A.map(a => {
-    const corto = a.tipo === "corto";
-    const fen = corto ? (a.descripcion || a.evento) : (a.evento || a.titulo);
-    const que = frase(String(fen).replace(/^aviso (amarillo|naranja|rojo) por /i, "").replace(/ocasional caida/i, "ocasional caída").replace(/rafagas/i, "ráfagas"));
+  return `<div class="alertas">${A.map((a, n) => {
     const r = rangoAlerta(a);
-    const tipo = corto ? "Aviso a corto plazo" : "Alerta";
-    return `<details class="alerta" data-n="${esc(a.nivel)}">
-    <summary>
-      <span class="al-cab"><span class="pill">${esc(frase(a.nivel))}</span><span class="al-tipo">${tipo} del SMN</span><span class="al-mas" aria-hidden="true">›</span></span>
-      <b class="al-que">${esc(que)}</b>
-      ${r ? `<span class="al-cuando ${r.ahora ? "ya" : ""}"><span class="al-dia">${esc(r.dia)}</span><span class="al-rango">${esc(r.rango)}</span></span>
-      ${r.avance != null ? `<span class="al-barra"><i style="width:${Math.round(r.avance * 100)}%"></i></span>` : ""}` : ""}
-    </summary>
-    <div class="al-det">
-      ${r && r.desdeTxt ? `<p>Vigente: ${esc(r.desdeTxt)}, ${esc(r.rango)}.</p>` : ""}
-      ${a.descripcion && !corto ? `<p>${esc(a.descripcion)}</p>` : ""}
-      ${corto ? `<p>Los avisos a corto plazo los emite el SMN para las próximas horas, cuando ya hay tormentas en la zona. En su página están en "Avisos a corto plazo", aparte del mapa de alertas.</p>` : ""}
-    </div>
-  </details>`;
+    return `<button class="alerta-c" data-n="${esc(a.nivel)}" data-alerta="${n}">
+      <span class="pill">${esc(frase(a.nivel))}</span>
+      <span class="ac-txt"><b>${esc(alertaQue(a))}</b>${r ? `<span class="${r.ahora ? "ya" : ""}">${esc(r.dia)} ${esc(r.rango)}</span>` : ""}</span>
+      <span class="fl">›</span></button>`;
   }).join("")}</div>`;
 }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-alerta]");
+  if (!b) return;
+  const a = (window.F.alertas || [])[+b.dataset.alerta];
+  if (!a) return;
+  const r = rangoAlerta(a), corto = a.tipo === "corto";
+  popup({ titulo: `<span class="pill-g" data-n="${esc(a.nivel)}">${esc(frase(a.nivel))}</span><h3>${corto ? "Aviso a corto plazo" : "Alerta"} del SMN</h3>`,
+    cuerpo: `<div class="alerta-det" data-n="${esc(a.nivel)}"><b class="al-que">${esc(alertaQue(a))}</b>
+      ${r ? `<p class="al-cuando ${r.ahora ? "ya" : ""}"><span class="al-dia">${esc(r.dia)}</span> <span class="al-rango">${esc(r.rango)}</span></p>
+      ${r.avance != null ? `<span class="al-barra"><i style="width:${Math.round(r.avance * 100)}%"></i></span>` : ""}
+      ${r.desdeTxt ? `<p>Vigente: ${esc(r.desdeTxt)}, ${esc(r.rango)}.</p>` : ""}` : ""}
+      ${a.descripcion && !corto ? `<p>${esc(a.descripcion)}</p>` : ""}
+      ${corto ? `<p>Los avisos a corto plazo los emite el SMN para las próximas horas, cuando ya hay tormentas en la zona. En su página están en "Avisos a corto plazo", aparte del mapa de alertas.</p>` : ""}
+      <p class="nota">Fuente: Servicio Meteorológico Nacional. Ante alertas, seguí sus indicaciones.</p></div>` });
+});
 
 /* ---------- botón "Vi aguavivas" ---------- */
 // Formulario de Google (ver README). Mientras url esté vacío, el botón no aparece.
@@ -1264,6 +1373,7 @@ const TABS = [
 let VISTA = (() => { try { const v = localStorage.getItem("vista2"); return TABS.some(t => t.v === v) ? v : "hacemos"; } catch (e) { return "hacemos"; } })();
 function mostrarVista(v, arriba) {
   VISTA = v;
+  requestAnimationFrame(ajustarAlto);
   try { localStorage.setItem("vista2", v); } catch (e) {}
   document.querySelectorAll(".vista").forEach(x => x.classList.toggle("on", x.dataset.v === v));
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.v === v));
@@ -1324,51 +1434,109 @@ async function pintarFinde() {
     const k = Math.round((new Date(f + "T12:00:00-03:00") - new Date(F.emitido)) / 864e5);
     const al = (F.alertas || []).filter(a => { const h = new Date(a.hasta), de = a.desde ? new Date(a.desde) : new Date();
       return isoLocal(de) <= f && isoLocal(h) >= f; });
-    return { f, d, mar, cam, atd, nota, e: nota != null ? notaEsc(nota) : null, conf: k <= 1 ? "alta" : k <= 3 ? "media" : "baja", al };
+    return { f, d, mar, cam, tej, atd, nota, e: nota != null ? notaEsc(nota) : null, conf: k <= 1 ? "alta" : k <= 3 ? "media" : "baja", al };
   });
   const ok = filas.filter(x => !x.falta && x.nota != null);
   const faltan = filas.filter(x => x.falta);
   const total = ok.length ? Math.round(ok.reduce((a, x) => a + x.nota, 0) / ok.length) : null;
   const eT = total != null ? notaEsc(total) : null;
   const mejor = ok.length > 1 ? ok.slice().sort((a, b) => b.nota - a.nota)[0] : null;
-  const diaHTML = x => {
-    if (x.falta) return `<div class="fd falta"><h3>${NDIA(x.f)} ${+x.f.slice(8)}</h3><p>Todavía está fuera del pronóstico (llega a 5 días). Aparece ${NDIA(isoLocal(new Date(new Date(x.f + "T12:00:00-03:00").getTime() - 4 * 864e5))).toLowerCase()}.</p></div>`;
+  const corto = x => {
+    if (x.falta) return `<div class="fdc falta"><b class="fdc-dia">${NDIA(x.f)} ${+x.f.slice(8)}</b><span class="fdc-ver">Todavía no</span><span class="fdc-l">entra en el pronóstico unos días antes</span></div>`;
+    const d = x.d, av = (x.mar && x.mar.aviso) || x.al.length;
+    return `<button class="fdc" data-f="${x.f}" data-e="${x.e}">
+      <span class="fdc-cab"><b class="fdc-dia">${NDIA(x.f)} ${+x.f.slice(8)}</b>${mejor && mejor.f === x.f ? '<span class="fd-top">mejor</span>' : ""}</span>
+      <span class="fdc-ver">${ELARGO[x.e]}${av ? " ⚠" : ""}</span>
+      <span class="fdc-t">${icono(d.cond, true)}<b>${d.tmax}°</b>/${d.tmin}°</span>
+      <span class="fdc-l">💧 ${d.prob_lluvia}% · 💨 ${d.viento_max} km/h</span>
+      <span class="fdc-sep"></span>
+      <span class="fdc-r"><span>${IC.mar}Playa</span><b data-e="${x.mar && x.mar.escala ? x.mar.escala.id : ""}">${x.mar && x.mar.mejor ? esc(x.mar.mejor.replace(/^de /, "").replace(" a ", "–")) : "—"}</b></span>
+      <span class="fdc-r"><span>${IC.caminata}Caminata</span><b data-e="${x.cam && x.cam.escala ? x.cam.escala.id : ""}">${x.cam && x.cam.mejor ? esc(x.cam.mejor.replace(/^de /, "").replace(" a ", "–")) : "—"}</b></span>
+      <span class="fdc-r"><span>${IC.tejo}Tejo</span><b data-e="${x.tej && x.tej.escala ? x.tej.escala.id : ""}">${x.tej && x.tej.mejor ? esc(x.tej.mejor.replace(/^de /, "").replace(" a ", "–")) : "—"}</b></span>
+      <span class="fdc-r"><span>${IC.atardecer}Atardecer</span><b data-e="${x.atd && x.atd.escala ? x.atd.escala.id : ""}">${x.atd && x.atd.escala ? esc(x.atd.escala.txt) : "—"}</b></span>
+      ${x.mar && x.mar.aviso ? `<span class="fdc-av">⚠ Oleaje fuerte</span>` : ""}${x.al.map(a => `<span class="fdc-av">⚠ ${esc(frase(a.evento || "alerta"))}</span>`).join("")}
+      <span class="fdc-conf">confianza ${x.conf} · ver más ›</span>
+    </button>`;
+  };
+  const detalle = x => {
     const d = x.d;
     const olas = x.mar && x.mar.aviso ? `<p class="fd-av">⚠ ${esc(x.mar.aviso)}</p>` : "";
     const al = x.al.map(a => `<p class="fd-av">⚠ ${esc(frase(a.nivel))}: ${esc(frase(a.tipo === "corto" ? a.descripcion : a.evento))}</p>`).join("");
     return `<div class="fd" data-e="${x.e}">
-      <div class="fd-cab"><h3>${NDIA(x.f)} ${+x.f.slice(8)}</h3><span class="fd-conf">confianza ${x.conf}</span></div>
-      <p class="fd-ver">${ELARGO[x.e]}${mejor && mejor.f === x.f ? ' <span class="fd-top">el mejor día</span>' : ""}</p>
-      <div class="fd-datos">
-        <span>${icono(d.cond, true)}<b>${d.tmax}°</b> / ${d.tmin}°</span>
-        <span>💧 <b>${d.prob_lluvia}%</b>${d.lluvia_mm >= 0.5 ? ` · ${String(d.lluvia_mm).replace(".", ",")} mm` : ""}</span>
-        <span>💨 <b>${d.viento_max}</b> km/h${d.rafaga_max ? `, ráf. ${d.rafaga_max}` : ""}</span>
-      </div>
+      <p class="fd-ver">${ELARGO[x.e]} <span class="fd-conf">· confianza ${x.conf}</span></p>
+      <div class="hh-clima"><span><b>${d.tmax}°</b>máxima</span><span><b>${d.tmin}°</b>mínima</span>
+        <span><b>${d.prob_lluvia}%</b>lluvia${d.lluvia_mm >= 0.5 ? ` · ${String(d.lluvia_mm).replace(".", ",")} mm` : ""}</span>
+        <span><b>${d.viento_max}</b>km/h${d.rafaga_max ? `, ráf. ${d.rafaga_max}` : ""}</span></div>
       <ul class="fd-lista">
         ${x.mar ? `<li><span>${IC.mar}Playa</span><b data-e="${x.mar.escala ? x.mar.escala.id : ""}">${x.mar.mejor ? "★ " + esc(x.mar.mejor) : "sin buen horario"}</b></li>` : ""}
         ${x.cam ? `<li><span>${IC.caminata}Caminata</span><b data-e="${x.cam.escala ? x.cam.escala.id : ""}">${x.cam.mejor ? "★ " + esc(x.cam.mejor) : "sin buen horario"}</b></li>` : ""}
+        ${x.tej ? `<li><span>${IC.tejo}Tejo</span><b data-e="${x.tej.escala ? x.tej.escala.id : ""}">${x.tej.mejor ? "★ " + esc(x.tej.mejor) : "sin buen horario"}</b></li>` : ""}
         ${x.atd ? `<li><span>${IC.atardecer}Atardecer ${esc(d.sol_pone)}</span><b data-e="${x.atd.escala ? x.atd.escala.id : ""}">${esc(x.atd.escala ? x.atd.escala.txt : "")}</b></li>` : ""}
       </ul>
       ${olas}${al}
-      <button class="fd-ver-mas" data-f="${x.f}">Ver hora por hora ›</button>
+      <button class="fd-ver-mas" data-f="${x.f}">Ver hora por hora en la grilla ›</button>
     </div>`;
   };
   el.innerHTML = `
-    <h2>Escapada a Monte Hermoso</h2>
-    <p class="nota">Puntúo el fin de semana completo: playa, caminata y tejo en sus mejores horas, más lluvia, viento y alertas.</p>
     ${eT ? `<div class="finde-total" data-e="${eT}">
-      <span class="ft-et">Fin de semana del ${+fechas[0].slice(8)}${fechas[1] ? ` y ${+fechas[1].slice(8)}` : ""}</span>
+      <span class="ft-et">Escapada a Monte Hermoso · finde del ${+fechas[0].slice(8)}${fechas[1] ? ` y ${+fechas[1].slice(8)}` : ""}</span>
       <b class="ft-ver">${ELARGO[eT]}</b>
-      <span class="ft-frase">${FRASE_FINDE[eT]}${mejor ? ` El mejor día es el ${NDIA(mejor.f).toLowerCase()}.` : ""}${faltan.length ? " (Por ahora, con un solo día a la vista.)" : ""}</span>
+      <span class="ft-frase">${FRASE_FINDE[eT]}${mejor ? ` El mejor día es el ${NDIA(mejor.f).toLowerCase()}.` : ""}</span>
       <span class="ft-nota">${total}<small>/100</small></span>
-    </div>` : `<div class="finde-total vacio"><b class="ft-ver">Todavía es temprano</b><span class="ft-frase">El fin de semana entra en el pronóstico unos días antes. Volvé a mirar más cerca de la fecha.</span></div>`}
-    <div class="fdias">${filas.map(diaHTML).join("")}</div>
-    <p class="nota">La confianza baja cuanto más lejos está el día: a 4 días los modelos todavía pueden cambiar bastante.</p>`;
-  el.querySelectorAll(".fd-ver-mas").forEach(b => b.onclick = () => {
-    if (LOC !== "mh") { LOC = "mh"; try { localStorage.setItem("loc", "mh"); } catch (e) {} history.replaceState(null, "", "#mh"); SEL = { act: "mar", fecha: b.dataset.f, hora: 12 }; VISTA = "hacemos"; cargar(); return; }
-    SEL.fecha = b.dataset.f; SEL.hora = 12; mostrarVista("hacemos", true);
+    </div>` : `<div class="finde-total vacio"><span class="ft-et">Escapada a Monte Hermoso</span><b class="ft-ver">Todavía es temprano</b><span class="ft-frase">El fin de semana entra en el pronóstico unos días antes.</span></div>`}
+    <div class="fdias2">${filas.map(corto).join("")}</div>
+    <p class="ayuda">Puntúo playa, caminata y tejo en sus mejores horas, más lluvia, viento y alertas. Tocá un día para ver el detalle.</p>`;
+  const irGrilla = f => {
+    cerrarHoja();
+    if (LOC !== "mh") { LOC = "mh"; try { localStorage.setItem("loc", "mh"); } catch (e) {} history.replaceState(null, "", "#mh"); SEL = { act: "mar", fecha: f, hora: 12 }; VISTA = "hacemos"; cargar(); return; }
+    SEL.fecha = f; SEL.hora = 12; mostrarVista("hacemos", true);
+  };
+  el.querySelectorAll(".fdc[data-f]").forEach(b => b.onclick = () => {
+    const x = filas.find(y => y.f === b.dataset.f);
+    popup({ titulo: `<h3>${NDIA(x.f)} ${+x.f.slice(8)} en Monte Hermoso</h3>`, cuerpo: detalle(x) },
+      A => A.querySelectorAll(".fd-ver-mas").forEach(bb => bb.onclick = () => setTimeout(() => irGrilla(bb.dataset.f), 250)));
   });
 }
+
+
+/* ---------- que cada pestaña entre en la pantalla ---------- */
+function ajustarAlto() {
+  const top = document.querySelector(".top"), tabs = document.querySelector(".tabs");
+  if (!top || !tabs) return;
+  const alto = window.innerHeight - top.getBoundingClientRect().bottom - tabs.offsetHeight - 16;
+  document.documentElement.style.setProperty("--alto", Math.max(380, alto) + "px");
+  if (R.mapa) R.mapa.invalidateSize();
+}
+window.addEventListener("resize", ajustarAlto);
+window.addEventListener("orientationchange", () => setTimeout(ajustarAlto, 300));
+// popups de "Días" y del texto
+document.addEventListener("click", e => {
+  const f = e.target.closest(".dia-fila");
+  if (f) abrirDia(+f.dataset.dia);
+  if (e.target.closest("[data-rinfo]")) popup({ titulo: `<h3>Sobre el radar</h3>`, cuerpo: `<p>Lluvia y rayos vistos por el satélite NOAA GOES-19, cada 10 minutos: la última hora y media observada (cuadros grises) y hacia dónde van en las próximas 2 horas (violetas).</p>
+    <p>La lluvia se estima con la temperatura de las nubes: marca bien tormentas y chaparrones, pero puede no ver lloviznas de nubes bajas. Los puntos amarillos son rayos detectados por el sensor GLM del mismo satélite (los más tenues, de 10 a 30 minutos antes). No es un radar en tierra.</p>` });
+  if (e.target.closest("[data-leer]")) popup({ titulo: `<h3>El pronóstico</h3>`, cuerpo: `<p class="texto">${window.F.texto}</p>` });
+});
+document.addEventListener("keydown", e => { const f = e.target.closest && e.target.closest(".dia-fila"); if (f && e.key === "Enter") abrirDia(+f.dataset.dia); });
+function abrirDia(i) {
+  const F = window.F, d = F.dias[i];
+  if (!d) return;
+  const hs = F.horas.filter(h => isoLocal(new Date(h.t)) === d.fecha);
+  const filas = hs.map(h => `<tr><td>${h.hora} h</td><td>${icono(h.cond, h.dia)}</td><td><b>${Math.round(h.temp)}°</b></td><td>${h.sens ?? "–"}°</td>
+      <td style="color:var(--lluvia)">${h.prob ? h.prob + "%" : ""}${h.lluvia >= 0.1 ? ` ${h.lluvia} mm` : ""}</td>
+      <td>${flecha(h.dir)} ${h.viento}${h.rafaga ? `<small style="color:var(--suave)"> (${h.rafaga})</small>` : ""}</td></tr>`).join("");
+  popup({
+    titulo: `<span class="hoja-ic">${icono(d.cond, true)}</span><h3>${nombreDia(d.fecha, i)} ${fechaCorta(d.fecha)}</h3>`,
+    cuerpo: `<div class="hoja-nav"><button class="hn" data-d="${i - 1}" ${i > 0 ? "" : "disabled"}>‹ Anterior</button>
+        <span class="hn-act">${esc(d.cond_txt || "")}</span><button class="hn" data-d="${i + 1}" ${F.dias[i + 1] ? "" : "disabled"}>Siguiente ›</button></div>
+      <div class="hh-clima"><span><b>${d.tmax}°</b>máxima</span><span><b>${d.tmin}°</b>mínima</span>
+        <span><b>${d.prob_lluvia}%</b>lluvia${d.lluvia_mm >= 0.5 ? ` · ${String(d.lluvia_mm).replace(".", ",")} mm` : ""}</span>
+        <span><b>${d.viento_max}</b>km/h ${esc(d.viento_dir || "")}${d.rafaga_max ? `, ráf. ${d.rafaga_max}` : ""}</span></div>
+      <p class="sol-dia">☀ Sale ${d.sol_sale} · se pone ${d.sol_pone}</p>
+      <div class="wrap-horas"><table class="horas"><thead><tr><th>Hora</th><th></th><th>Temp</th><th>Sens.</th><th>Lluvia</th><th>Viento (ráf.)</th></tr></thead><tbody>${filas}</tbody></table></div>`,
+  }, A => A.querySelectorAll(".hn").forEach(b => b.onclick = () => abrirDiaEn(+b.dataset.d)));
+}
+function abrirDiaEn(i) { HOJA_MODO = "hora"; const F = window.F; if (!F.dias[i]) return; const h = $("#hoja"); const was = h.hidden; abrirDia(i); }
 
 function render(F) {
   window.F = F;
@@ -1437,7 +1605,7 @@ function render(F) {
     <span><i style="background:var(--lluvia)"></i>Lluvia (más oscuro, más probable)</span>
   </p>
 
-  <p class="texto">${F.texto}</p>
+  <button class="leer" data-leer>📝 Leer el pronóstico escrito <span>›</span></button>
 
   </div>
   <div class="vista" data-v="hacemos">
@@ -1454,6 +1622,7 @@ function render(F) {
       <div id="mapa" role="img" aria-label="Mapa con nubes, lluvia y rayos"></div>
       <div class="rtop">
         <div class="rchip"><b id="rtxt">Cargando…</b><span class="rtag" id="rtag">Observado</span></div>
+        <button class="rinfo" data-rinfo aria-label="Sobre el radar">i</button>
         <div class="rcapas" role="group" aria-label="Fondo del mapa">
           <button data-capa="sat" aria-pressed="true">Satélite</button><button data-capa="osc" aria-pressed="false">Oscuro</button><button data-capa="cla" aria-pressed="false">Claro</button>
         </div>
@@ -1476,7 +1645,7 @@ function render(F) {
   <div class="vista" data-v="dias">
   <h2>Próximos días</h2>
   <table class="dias">
-    ${F.dias.map((d, i) => `<tr>
+    ${F.dias.map((d, i) => `<tr class="dia-fila" data-dia="${i}" tabindex="0">
       <td class="nom">${nombreDia(d.fecha, i)}<small>${fechaCorta(d.fecha)}</small></td>
       <td class="ic">${icono(d.cond, true)}</td>
       <td><div class="rango"><span class="mn">${d.tmin}°</span>
@@ -1484,19 +1653,12 @@ function render(F) {
         <span class="mx">${d.tmax}°</span></div></td>
       <td class="ll">${d.prob_lluvia >= 10 ? d.prob_lluvia + "%" : ""}<small>${d.lluvia_mm >= 0.5 ? d.lluvia_mm.toFixed(0) + " mm" : ""}</small></td>
       <td class="vi">${d.viento_dir}<br>${d.rafaga_max ? "ráf. " + d.rafaga_max : d.viento_max + " km/h"}</td>
+      <td class="fl-d">›</td>
     </tr>`).join("")}
   </table>
+  <p class="ayuda">Tocá un día para verlo hora por hora.</p>
 
-  <h2>Hora por hora</h2>
-  <details>
-    <summary>Ver las ${F.horas.length} horas</summary>
-    <div class="wrap-horas">
-      <table class="horas">
-        <thead><tr><th>Hora</th><th></th><th>Temp</th><th>Sens.</th><th>Lluvia</th><th>Viento (ráf.) km/h</th><th>Hum.</th></tr></thead>
-        <tbody>${horasHTML}</tbody>
-      </table>
-    </div>
-  </details>
+
 
   </div>
   <div class="vista" data-v="mas">
@@ -1568,6 +1730,7 @@ async function cargar() {
     const F = window.__DEMO__ ? window.__DEMO__[LOC] :
       await (await fetch(ARCH[LOC] + "?" + Date.now(), { cache: "no-store" })).json();
     render(F);
+    ajustarAlto();
     mostrarVista(VISTA);
     pintarPartitura();
     pintarAct();
