@@ -300,6 +300,61 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .nowc small{display:block;color:var(--suave);font-size:.74rem;margin-top:4px}
 .rayo{font-size:16px;line-height:18px;text-align:center;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #000)}
 .rayo-ley{margin-right:5px}
+
+/* radar estilo app */
+.rmarco{position:relative;margin-top:10px;border-radius:18px;overflow:hidden;background:#0d1714;box-shadow:0 10px 30px -14px #0b201a}
+.rmarco #mapa{height:min(70vh,480px);border:0;border-radius:0;margin:0;background:#0d1714}
+.rtop{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;z-index:1001;pointer-events:none}
+.rchip{pointer-events:auto;background:#0f1c18e6;color:#fff;border-radius:14px;padding:7px 11px;display:flex;flex-direction:column;gap:2px;backdrop-filter:blur(6px)}
+.rchip b{font-size:1.15rem;font-variant-numeric:tabular-nums;line-height:1.1}
+.rchip .rtag{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:99px;background:#2e6b52;color:#fff;align-self:flex-start}
+.rchip .rtag.pron{background:#7a5bd6}
+.rcapas{pointer-events:auto;display:flex;background:#0f1c18e6;border-radius:99px;padding:3px;backdrop-filter:blur(6px)}
+.rcapas button{all:unset;cursor:pointer;color:#cfe0d8;font-size:.72rem;font-weight:700;padding:5px 9px;border-radius:99px}
+.rcapas button[aria-pressed="true"]{background:#fff;color:#0f1c18}
+.rpanel{position:absolute;left:10px;right:10px;bottom:24px;z-index:1001;display:flex;align-items:center;gap:10px;background:#0f1c18e6;border-radius:18px;padding:8px 12px 6px 8px;backdrop-filter:blur(6px)}
+.rpanel .rbtn.play{background:#fff;color:#0f1c18;border:0;width:44px;height:44px}
+.rlinea{flex:1;min-width:0;position:relative}
+.rseg{display:flex;gap:2px;height:6px;margin:4px 0 0}
+.rseg i{flex:1;border-radius:3px;background:#4b5f57}
+.rseg i.pron{background:#5c4a9c}
+.rseg i.on{background:#fff}
+.rseg i.pasado{background:#9fb8ad}
+.rseg i.pron.pasado{background:#a998e6}
+.rlinea .rrange{position:absolute;inset:-8px 0 auto 0;width:100%;height:22px;opacity:0;margin:0;cursor:pointer}
+.rticks{display:flex;justify-content:space-between;font-size:.66rem;color:#cfe0d8;margin-top:5px;font-weight:600}
+.rescala{margin-top:10px}
+.rgrad{display:block;height:9px;border-radius:5px;background:linear-gradient(90deg,rgb(90,200,255),rgb(30,140,255),rgb(20,200,80),rgb(250,230,40),rgb(255,150,20),rgb(235,30,30),rgb(200,30,200))}
+.rescala div{display:flex;justify-content:space-between;font-size:.72rem;color:var(--suave);margin-top:3px}
+.rley2{font-size:.8rem;color:var(--suave);margin:8px 0 0}
+.rayo{font-size:15px;line-height:16px;text-align:center;filter:drop-shadow(0 0 2px #000)}
+.rayo.viejo{font-size:11px}
+.leaflet-container .rmarca{background:#fff;color:#0f1c18}
+.rmarco .leaflet-control-attribution{font-size:9px;background:#0f1c18aa;color:#cfe0d8}
+.rmarco .leaflet-control-attribution a{color:#fff}
+
+/* hoja de detalle */
+.sin-scroll,.sin-scroll body{overflow:hidden}
+.hoja{position:fixed;inset:0;z-index:2000}
+.hoja-fondo{position:absolute;inset:0;background:#0b1a1466;opacity:0;transition:opacity .2s}
+.hoja-caja{position:absolute;left:0;right:0;bottom:0;max-width:760px;margin:0 auto;max-height:90vh;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--papel);border-radius:22px 22px 0 0;padding:6px 16px 28px;transform:translateY(100%);transition:transform .22s ease-out;box-shadow:0 -10px 40px -10px #0b1a1477}
+.hoja.abierta .hoja-fondo{opacity:1}
+.hoja.abierta .hoja-caja{transform:none}
+@media (prefers-reduced-motion:reduce){.hoja-caja,.hoja-fondo{transition:none}}
+.hoja-asa{width:44px;height:5px;border-radius:3px;background:#B9C7BF;margin:4px auto 8px;cursor:pointer}
+.hoja-top{display:flex;align-items:center;gap:10px;position:sticky;top:-6px;background:var(--papel);padding:4px 0 8px;z-index:2}
+.hoja-top h3{margin:0;font-size:1.2rem;font-stretch:110%;flex:1}
+.hoja-ic svg{width:26px;height:26px}
+.hoja-x{all:unset;cursor:pointer;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#DCE4DD;font-size:1rem;font-weight:700}
+.hoja-x:focus-visible,.hn:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.hoja-nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin:0 0 10px}
+.hn{all:unset;cursor:pointer;font-weight:700;font-size:.85rem;color:var(--tinta);padding:9px 10px;border-radius:12px;background:#fff;white-space:nowrap}
+.hn:last-child{justify-self:end}
+.hn:first-child{justify-self:start}
+.hn[disabled]{opacity:.3;cursor:default}
+.hn-act{font-weight:800;font-size:.95rem;text-align:center}
+.hoja .tarjeta{margin-top:0}
 </style>
 </head>
 <body>
@@ -610,7 +665,7 @@ function pintarPartitura() {
   if (sl != null) sc.scrollLeft = sl;
   else { const b = sc.querySelector('[aria-pressed="true"]'); if (b) sc.scrollLeft = Math.max(0, b.offsetLeft - 8); }
   SEL.fecha = sel.f; SEL.hora = sel.h;
-  const elegir = act => { SEL.act = act; pintarPartitura(); pintarAct(); $("#act").scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const elegir = act => { SEL.act = act; pintarPartitura(); abrirHoja(); };
   el.querySelectorAll(".pcol").forEach(b => b.onclick = ev => {
     const s2 = ev.target.closest(".psol");
     const [f, h] = b.dataset.k.split("T"); SEL.fecha = f; SEL.hora = +h;
@@ -618,6 +673,35 @@ function pintarPartitura() {
     pintarPartitura(); pintarAct(); });
   el.querySelectorAll(".plbl,.pfila").forEach(b => b.onclick = () => elegir(b.dataset.act));
 }
+
+
+/* ---------- hoja de detalle (sube desde abajo) ---------- */
+function abrirHoja() {
+  const h = $("#hoja");
+  pintarAct();
+  if (!h.hidden) return;
+  h.hidden = false;
+  requestAnimationFrame(() => h.classList.add("abierta"));
+  document.documentElement.classList.add("sin-scroll");
+  try { history.pushState({ hoja: 1 }, ""); } catch (e) {}
+  setTimeout(() => { const x = h.querySelector(".hoja-x"); if (x) x.focus({ preventScroll: true }); }, 250);
+}
+function cerrarHoja(desdeHistoria) {
+  const h = $("#hoja");
+  if (!h || h.hidden) return;
+  h.classList.remove("abierta");
+  document.documentElement.classList.remove("sin-scroll");
+  setTimeout(() => { h.hidden = true; }, 220);
+  if (!desdeHistoria && history.state && history.state.hoja) history.back();
+}
+window.addEventListener("popstate", () => cerrarHoja(true));
+document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarHoja(); });
+document.addEventListener("click", e => { if (e.target.closest("[data-cerrar]")) cerrarHoja(); });
+(() => {  // deslizar hacia abajo para cerrar
+  let y0 = null;
+  document.addEventListener("touchstart", e => { const c = e.target.closest(".hoja-caja"); y0 = c && c.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  document.addEventListener("touchend", e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) cerrarHoja(); y0 = null; }, { passive: true });
+})();
 
 function pintarAct() {
   const F = window.F, A = F.actividades || [];
@@ -639,15 +723,26 @@ function pintarAct() {
     horaTxt = `, a las ${h.hora} h`;
   }
   const cs = item.cuadros;
+  // navegación: hora anterior / siguiente (o día, para amanecer y atardecer)
+  const pasos = a.por_hora ? a.dias.flatMap(x => x.horas.map(h => ({ f: x.fecha, h: h.hora }))) : a.dias.map(x => ({ f: x.fecha, h: null }));
+  const pos = pasos.findIndex(p => p.f === d.fecha && (p.h === null || p.h === item.hora));
+  const ant = pasos[pos - 1], sig = pasos[pos + 1];
+  const etq = p => !p ? "" : p.h === null ? cortoDia(F, p.f).replace(/<[^>]+>/g, " ").trim() : (p.f !== d.fecha ? cortoDia(F, p.f).replace(/<\/?b>/g, "").replace(/\d+\/\d+$/, "").trim() + " " : "") + p.h + " h";
   const mareasTxt = (d.mareas || []).length
     ? `<p class="mareas">Mareas del día: ${d.mareas.map(m => `${m.tipo} a las ${m.hora} (${m.h.toFixed(1).replace(".", ",")} m)`).join(", ")}. Calculadas con el modelo EOT20; alturas como en las tablas del SHN.</p>` : "";
   const mejores = a.por_hora ? (d.mejor
       ? `<p class="mejor-txt">Mejor momento del día: <b>★ ${esc(d.mejor)}</b>${d.escala ? ` (${esc(d.escala.txt.toLowerCase())})` : ""}</p>`
       : `<p class="mejor-txt">Ese día no hay un buen horario.</p>`) : "";
-  const e = item.escala;
+  let e = item.escala;
   const aj = a.por_hora && item.escala ? ajusteAhora(d.fecha, item.hora) : null;
-  const ajTxt = aj && ORDEN_E.indexOf(aj.e) > ORDEN_E.indexOf(item.escala.id)
-    ? `<p class="aviso-mar">${esc(aj.aviso)}: según el satélite, ahora es <b>${ELARGO[aj.e].toLowerCase()}</b> (el pronóstico de los modelos decía ${esc(item.escala.txt.toLowerCase())}).</p>` : "";
+  const corrige = aj && ORDEN_E.indexOf(aj.e) > ORDEN_E.indexOf(item.escala.id);
+  const ajTxt = corrige
+    ? `<p class="aviso-mar">${esc(aj.aviso)}. Lo dice el satélite, que se actualiza cada 10 minutos (el pronóstico de los modelos decía ${esc(item.escala.txt.toLowerCase())}).</p>` : "";
+  if (corrige) {
+    const fr = { malo: "Mejor esperar otro momento.", imposible: "Las condiciones no dan." };
+    e = { id: aj.e, txt: ELARGO[aj.e], frase: fr[aj.e] || "" };
+    item = { ...item, veredicto: ELARGO[aj.e], nivel: "no", escala: e };
+  }
   const avisoMar = ajTxt + (a.id === "mar" && d.aviso ? `<p class="aviso-mar">⚠ ${esc(d.aviso)}</p>` : "");
   const tira = a.por_hora ? `<div class="tira" role="group" aria-label="Elegir hora">
       ${d.horas.map(x => `<button class="hc ${x.mejor ? "es-mejor" : ""} ${x.escala && ["top", "exc"].includes(x.escala.id) ? "ideal" : ""}" data-e="${x.escala ? x.escala.id : ""}" data-h="${x.hora}" aria-pressed="${x.hora === SEL.hora}" title="${esc(x.veredicto)}">
@@ -656,15 +751,17 @@ function pintarAct() {
         <span class="b" data-n="${x.nivel}" ${x.escala ? `data-e="${x.escala.id}"` : ""}></span><span class="q">${x.escala ? ELARGO[x.escala.id] : ""}${x.aviso ? " ⚠" : ""}</span></button>`).join("")}
     </div>` : "";
   el.innerHTML = `
-    <div class="chips" role="group" aria-label="Actividad">
-      ${A.map(x => `<button class="chip" data-act="${x.id}" aria-pressed="${x.id === a.id}">${IC[x.id] || ""}${esc(x.nombre)}</button>`).join("")}
+    <div class="hoja-top">
+      <span class="hoja-ic">${IC[a.id] || ""}</span>
+      <h3>${esc(a.nombre)}</h3>
+      <button class="hoja-x" data-cerrar aria-label="Cerrar">✕</button>
+    </div>
+    <div class="hoja-nav">
+      <button class="hn" data-p="${pos - 1}" ${ant ? "" : "disabled"} aria-label="Anterior">‹ ${esc(etq(ant))}</button>
+      <span class="hn-act">${esc(cuandoTxt(F, d.fecha, a.id).replace(/ de \S+$/, "") + horaTxt)}</span>
+      <button class="hn" data-p="${pos + 1}" ${sig ? "" : "disabled"} aria-label="Siguiente">${esc(etq(sig))} ›</button>
     </div>
     <div class="tarjeta" data-n="${item.nivel}" ${e ? `data-e="${e.id}"` : ""}>
-      <div class="dias-sel arriba" role="group" aria-label="Elegir día">
-        ${a.dias.map(x => `<button class="dsel" data-f="${x.fecha}" aria-pressed="${x.fecha === d.fecha}">${cortoDia(F, x.fecha)}<i data-n="${x.nivel}" ${x.escala ? `data-e="${x.escala.id}"` : ""}></i></button>`).join("")}
-      </div>
-      <p class="cuando">${esc(cuandoTxt(F, d.fecha, a.id) + horaTxt)}</p>
-      <p class="franja">${esc(a.nombre)}${a.por_hora ? "" : ", " + esc(a.franja)}</p>
       <p class="ver">${esc(item.veredicto)}</p>
       ${e ? `<p class="frase">${esc(e.frase)}${item.aviso ? " Ojo: hay oleaje fuerte." : ""}</p>` : ""}
       ${avisoMar}
@@ -678,13 +775,11 @@ function pintarAct() {
       ${mareasTxt}
       ${a.id === "mar" ? `<p class="guardavidas">🛟 Bañate siempre en zonas con guardavidas y respetá las banderas. Las olas no cuentan para la nota: sólo avisamos si el mar viene peligroso.</p>${viHTML(F)}<p class="aclara">Aguavivas: próximamente, con los reportes de la gente. Por ahora no cuenta para el veredicto.</p>` : ""}
     </div>`;
-  for (const sel of [".chip[aria-pressed=true]", ".hc[aria-pressed=true]", ".dsel[aria-pressed=true]"]) {
-    const b = el.querySelector(sel), row = b && b.parentElement;
-    if (b && row) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
-  }
-  el.querySelectorAll(".chip").forEach(b => b.onclick = () => { SEL.act = b.dataset.act; pintarAct(); });
-  el.querySelectorAll(".hc").forEach(b => b.onclick = () => { SEL.hora = +b.dataset.h; pintarAct(); });
-  el.querySelectorAll(".dsel").forEach(b => b.onclick = () => { SEL.fecha = b.dataset.f; pintarAct(); pintarPartitura(); });
+  el.querySelectorAll(".hn").forEach(b => b.onclick = () => {
+    const p = pasos[+b.dataset.p]; if (!p) return;
+    SEL.fecha = p.f; if (p.h !== null) SEL.hora = p.h;
+    pintarAct(); pintarPartitura();
+  });
   bindVi();
 }
 
@@ -764,28 +859,62 @@ const ICO_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l
 const ICO_PAUSA = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 let R = { mapa: null, capa: null, idx: null, i: 0, timer: null };
 function horaLocal(iso) { return fmt(iso, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); }
+const CAPAS = {
+  sat: [["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 12, attribution: "Imágenes &copy; Esri, Maxar, Earthstar Geographics · GOES-19 NOAA" }],
+        ["https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png", { maxZoom: 12, subdomains: "abcd", attribution: "&copy; OpenStreetMap &copy; CARTO" }]],
+  osc: [["https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 12, subdomains: "abcd", attribution: "&copy; OpenStreetMap &copy; CARTO · GOES-19 NOAA" }]],
+  cla: [["https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 12, subdomains: "abcd", attribution: "&copy; OpenStreetMap &copy; CARTO · GOES-19 NOAA" }]],
+};
+function ponerCapa(id) {
+  if (!R.mapa) return;
+  (R.fondo || []).forEach(l => R.mapa.removeLayer(l));
+  R.fondo = CAPAS[id].map(([u, o]) => L.tileLayer(u, o).addTo(R.mapa));
+  R.fondo.forEach(l => l.bringToBack());
+  document.querySelectorAll(".rcapas button").forEach(b => b.setAttribute("aria-pressed", b.dataset.capa === id));
+  try { localStorage.setItem("capa", id); } catch (e) {}
+}
+// rayos de cada cuadro: los 10 min anteriores a la imagen, más los de 10 a 30 min (tenues)
+function rayosDe(f) {
+  if (!R.idx.rayos || f.tipo !== "obs") return [];
+  const ult = new Date(R.idx.ultima_imagen).getTime();
+  const antes = (ult - new Date(f.t).getTime()) / 60000;   // minutos de este cuadro antes de la última
+  return R.idx.rayos.filter(([m]) => m >= antes && m < antes + 30).map(([m, la, lo]) => [m - antes, la, lo]);
+}
 function mostrarFrame(i) {
   const f = R.idx.frames[i];
   if (!f) return;
   R.i = i;
   R.capa.setUrl(RADAR_BASE + f.img);
   $("#rrange").value = i;
+  document.querySelectorAll("#rseg i").forEach((x, k) => { x.classList.toggle("on", k === i); x.classList.toggle("pasado", k < i); });
+  R.capaRayos.clearLayers();
+  rayosDe(f).forEach(([m, la, lo]) => L.marker([la, lo], { interactive: false, keyboard: false, opacity: m < 10 ? 1 : 0.45,
+    icon: L.divIcon({ className: m < 10 ? "rayo" : "rayo viejo", html: "⚡", iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(R.capaRayos));
   const ult = R.idx.frames.filter(x => x.tipo === "obs").pop();
+  const atraso = Math.round((Date.now() - new Date(ult.t)) / 60000);
   if (f.tipo === "obs") {
-    const hace = Math.round((new Date(ult.t) - new Date(f.t)) / 60000);
-    $("#rtxt").textContent = `${horaLocal(f.t)} h` + (hace ? ` (hace ${hace + Math.round((Date.now() - new Date(ult.t)) / 60000)} min)` : " (última imagen)");
-    $("#rtag").textContent = "Observado"; $("#rtag").className = "rtag";
-  } else {
-    const mas = Math.round((new Date(f.t) - new Date(ult.t)) / 60000);
+    const hace = Math.round((new Date(ult.t) - new Date(f.t)) / 60000) + atraso;
     $("#rtxt").textContent = `${horaLocal(f.t)} h`;
-    $("#rtag").textContent = `Pronóstico +${mas} min`; $("#rtag").className = "rtag pron";
+    $("#rtag").textContent = f === ult ? `Última imagen · hace ${atraso} min` : `Hace ${hace} min`; $("#rtag").className = "rtag";
+  } else {
+    const mas = Math.round((new Date(f.t) - Date.now()) / 60000);
+    $("#rtxt").textContent = `${horaLocal(f.t)} h`;
+    $("#rtag").textContent = mas > 0 ? `Pronóstico · en ${mas} min` : "Pronóstico"; $("#rtag").className = "rtag pron";
   }
 }
 function pausar() { clearInterval(R.timer); R.timer = null; $("#rplay").innerHTML = ICO_PLAY; $("#rplay").setAttribute("aria-label", "Reproducir"); }
 function reproducir() {
   if (R.timer) return pausar();
   $("#rplay").innerHTML = ICO_PAUSA; $("#rplay").setAttribute("aria-label", "Pausar");
-  R.timer = setInterval(() => mostrarFrame((R.i + 1) % R.idx.frames.length), 650);
+  const ultObs = R.idx.frames.map(f => f.tipo).lastIndexOf("obs");
+  R.timer = setInterval(() => {
+    const n = (R.i + 1) % R.idx.frames.length;
+    mostrarFrame(n);
+    if (n === ultObs || n === R.idx.frames.length - 1) {   // pausa corta en "ahora" y al final
+      clearInterval(R.timer);
+      R.timer = setTimeout(() => { if (R.timer) { R.timer = null; reproducir(); } }, 1200);
+    }
+  }, 450);
 }
 async function iniciarRadar(F) {
   const el = $("#mapa");
@@ -802,37 +931,28 @@ async function iniciarRadar(F) {
     return;
   }
   const b = R.idx.bounds;
-  R.mapa = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.5, attributionControl: true });
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-    maxZoom: 12, subdomains: "abcd",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a> · GOES-19 NOAA'
-  }).addTo(R.mapa);
-  R.capa = L.imageOverlay(RADAR_BASE + R.idx.frames[0].img, b, { opacity: 0.9 }).addTo(R.mapa);
-  const loc = F.localidades || [];
+  R.mapa = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.5, attributionControl: true, zoomControl: false });
+  let capa = "sat";
+  try { capa = localStorage.getItem("capa") || "sat"; } catch (e) {}
+  ponerCapa(CAPAS[capa] ? capa : "sat");
+  document.querySelectorAll(".rcapas button").forEach(x => x.onclick = () => ponerCapa(x.dataset.capa));
+  R.capa = L.imageOverlay(RADAR_BASE + R.idx.frames[0].img, b, { opacity: 0.92, className: "rcapa-lluvia" }).addTo(R.mapa);
+  R.capaRayos = L.layerGroup().addTo(R.mapa);
   [{ n: "Bahía Blanca", c: [-38.72, -62.27] }, { n: "Monte Hermoso", c: [-38.985, -61.295] }].forEach(p =>
-    L.circleMarker(p.c, { radius: 5, color: "#18211E", weight: 2, fillColor: "#fff", fillOpacity: 1 })
+    L.circleMarker(p.c, { radius: 5, color: "#fff", weight: 2, fillColor: "#0f1c18", fillOpacity: 1 })
       .bindTooltip(p.n, { permanent: true, direction: "right", className: "rmarca", offset: [6, 0] }).addTo(R.mapa));
-  const ahoraMs = Date.now();
-  // los 400 más recientes alcanzan para ver dónde está la tormenta (y el celular no se traba)
-  (R.idx.rayos || []).slice().sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 400).forEach(([t, la, lo]) => {
-    const min = (ahoraMs - new Date(t).getTime()) / 60000;
-    const op = Math.max(0.35, 1 - min / 40);
-    L.marker([la, lo], { interactive: false, keyboard: false, opacity: op,
-      icon: L.divIcon({ className: "rayo", html: "⚡", iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(R.mapa);
-  });
   const centro = F.loc === "mh" ? [-38.985, -61.295] : [-38.72, -62.27];
-  R.mapa.setView(centro, 7.5);
+  R.mapa.setView(centro, 8);
   R.idx.frames.forEach(f => { const im = new Image(); im.src = RADAR_BASE + f.img; });  // precarga
   const rg = $("#rrange");
   rg.max = R.idx.frames.length - 1;
   rg.oninput = () => { pausar(); mostrarFrame(+rg.value); };
-  $("#rplay").onclick = reproducir;
-  $("#ratras").onclick = () => { pausar(); mostrarFrame(Math.max(0, R.i - 1)); };
-  $("#radel").onclick = () => { pausar(); mostrarFrame(Math.min(R.idx.frames.length - 1, R.i + 1)); };
+  $("#rseg").innerHTML = R.idx.frames.map(f => `<i class="${f.tipo === "pron" ? "pron" : ""}"></i>`).join("");
   const ultObs = R.idx.frames.map(f => f.tipo).lastIndexOf("obs");
+  $("#rtick-ahora").style.marginLeft = "0";
+  $("#rplay").onclick = reproducir;
   mostrarFrame(ultObs);
   aplicarNowcast(R.idx);
-  if (R.idx.lluvia === "ir") $("#rnota").textContent = "Fuente: satélite NOAA GOES-19, cada 10 minutos. La lluvia se estima con la temperatura de las nubes (cuanto más alta y fría la nube, más lluvia): marca bien tormentas y chaparrones, pero puede no ver lloviznas de nubes bajas. No es un radar en tierra. El pronóstico mueve las nubes según cómo se venían moviendo.";
 }
 
 /* ---------- render ---------- */
@@ -883,7 +1003,13 @@ function render(F) {
   <section id="nowcast" aria-live="polite"></section>
 
   <section id="partitura" aria-label="¿Qué hacemos?"></section>
-  <section class="act" id="act" aria-label="Detalle de la actividad"></section>
+  <div class="hoja" id="hoja" hidden>
+    <div class="hoja-fondo" data-cerrar></div>
+    <div class="hoja-caja" role="dialog" aria-modal="true" aria-label="Detalle de la actividad">
+      <div class="hoja-asa" data-cerrar aria-hidden="true"></div>
+      <div id="act"></div>
+    </div>
+  </div>
 
   <section class="ahora" aria-label="Ahora">
     <div class="temp">${Math.round(o && o.temp != null && o.hace_min < 90 ? o.temp : a.temp)}<sup>°</sup></div>
@@ -909,25 +1035,27 @@ function render(F) {
 
   <section class="radar" id="radar" aria-label="Radar de lluvia">
     <h2>Radar de lluvia</h2>
-    <p class="nota">Nubes y lluvia vistas por satélite en la última hora y media, y hacia dónde van en las próximas 2 horas.</p>
-    <div id="mapa" role="img" aria-label="Mapa con nubes y lluvia"></div>
-    <div class="rhora"><b id="rtxt">Cargando…</b><span class="rtag" id="rtag">Observado</span></div>
-    <div class="rbarra">
-      <button class="rbtn" id="ratras" aria-label="Retroceder 10 minutos"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
-      <button class="rbtn play" id="rplay" aria-label="Reproducir"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
-      <button class="rbtn" id="radel" aria-label="Adelantar 10 minutos"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
-      <input class="rrange" id="rrange" type="range" min="0" max="0" value="0" aria-label="Momento del radar">
+    <p class="nota">Lluvia y rayos vistos por satélite en la última hora y media, y hacia dónde van en las próximas 2 horas.</p>
+    <div class="rmarco">
+      <div id="mapa" role="img" aria-label="Mapa con nubes, lluvia y rayos"></div>
+      <div class="rtop">
+        <div class="rchip"><b id="rtxt">Cargando…</b><span class="rtag" id="rtag">Observado</span></div>
+        <div class="rcapas" role="group" aria-label="Fondo del mapa">
+          <button data-capa="sat" aria-pressed="true">Satélite</button><button data-capa="osc" aria-pressed="false">Oscuro</button><button data-capa="cla" aria-pressed="false">Claro</button>
+        </div>
+      </div>
+      <div class="rpanel">
+        <button class="rbtn play" id="rplay" aria-label="Reproducir"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
+        <div class="rlinea">
+          <div class="rseg" id="rseg"></div>
+          <input class="rrange" id="rrange" type="range" min="0" max="0" value="0" aria-label="Momento del radar">
+          <div class="rticks"><span>−1 h 30</span><span id="rtick-ahora">Ahora</span><span>+2 h</span></div>
+        </div>
+      </div>
     </div>
-    <div class="rleyenda">
-      <span><i style="background:rgba(255,255,255,.9);border:1px solid #bbb"></i>Nubes</span>
-      <span><i style="background:rgb(120,200,255)"></i>Lluvia débil</span>
-      <span><i style="background:rgb(40,200,90)"></i>Moderada</span>
-      <span><i style="background:rgb(250,220,40)"></i>Fuerte</span>
-      <span><i style="background:rgb(230,40,40)"></i>Muy fuerte</span>
-      <span><i style="background:rgb(200,40,200)"></i>Tormenta intensa</span>
-      <span><b class="rayo-ley">⚡</b>Rayos de los últimos 30 min</span>
-    </div>
-    <p class="rnota" id="rnota">Fuente: satélite NOAA GOES-19 (lluvia estimada por infrarrojo, cada 10 minutos). No es un radar en tierra: la lluvia débil de nubes bajas puede no verse. El pronóstico mueve las nubes según cómo se venían moviendo.</p>
+    <div class="rescala" aria-hidden="true"><span class="rgrad"></span><div><span>Débil</span><span>Moderada</span><span>Fuerte</span><span>Tormenta</span></div></div>
+    <p class="rley2"><b class="rayo-ley">⚡</b>Rayos de los 10 minutos de cada imagen (los de 10 a 30 minutos antes, más tenues).</p>
+    <p class="rnota" id="rnota">Fuente: satélite NOAA GOES-19, cada 10 minutos. La lluvia se estima con la temperatura de las nubes y los rayos los detecta el sensor GLM del mismo satélite. No es un radar en tierra.</p>
   </section>
 
   <h2>Próximos días</h2>

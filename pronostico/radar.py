@@ -36,7 +36,9 @@ ANCHO = 420                     # píxeles de las imágenes (el alto sale de la 
 PASADO = 9                      # cuadros observados (1 h 30 min)
 FUTURO = 12                     # cuadros de pronóstico de 10 min (2 h)
 SALIDA = Path("radar_out")
-RAYOS_MIN = 30                  # minutos de rayos que se muestran
+RAYOS_MIN = 90                  # minutos de rayos que se guardan (lo mismo que se ve del pasado)
+RAYOS_CERCA_MIN = 30            # para el aviso "tormenta eléctrica cerca"
+RAYOS_POR_CUADRO = 350          # tope de rayos por cuadro de 10 min (para que el mapa no se trabe)
 PUNTOS = {"bb": (-38.725, -62.1693), "mh": (-38.985, -61.295)}
 RADIO_KM = 12                   # "lluvia sobre la ciudad": dentro de este radio
 MEMORIA = Path("radar_cache")   # cuadros ya procesados (para no rebajarlos)
@@ -263,6 +265,8 @@ def resumen_puntos(lluvia_obs, lluvia_pron, ult, ray, ahora):
                 llega = 10 * (i + 1) - int((ahora - ult).total_seconds() // 60)
         rd = []
         for t, a, b in ray:
+            if (ahora - datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)).total_seconds() > RAYOS_CERCA_MIN * 60:
+                continue
             km = float(_km(la, lo, a, b))
             mins = (ahora - datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)).total_seconds() / 60
             rd.append((km, mins))
@@ -324,23 +328,50 @@ ESCALA = [  # mm/h -> color (celeste, verde, amarillo, naranja, rojo, magenta)
 ]
 
 
+# paleta tipo radar: (mm/h, color); entre puntos el color se interpola (degradé suave)
+PALETA = [(0.3, (90, 200, 255)), (1, (30, 140, 255)), (2.5, (20, 200, 80)), (5, (250, 230, 40)),
+          (10, (255, 150, 20)), (20, (235, 30, 30)), (40, (200, 30, 200)), (80, (255, 220, 255))]
+ESCALA_PNG = 2   # las imágenes salen al doble de resolución, suavizadas
+
+
 def png(nubes, lluvia):
+    import cv2
     from PIL import Image
     h, w = nubes.shape
-    rgba = np.zeros((h, w, 4), "uint8")
-    # nubes: blanco, más opaco cuanto más fría (alta) la nube
-    t = np.nan_to_num(nubes, nan=300.0)
-    a = np.clip((285.0 - t) / (285.0 - 215.0), 0, 1)
+    W, H = w * ESCALA_PNG, h * ESCALA_PNG
+    t = cv2.resize(np.nan_to_num(nubes, nan=300.0).astype("float32"), (W, H), interpolation=cv2.INTER_LINEAR)
+    ll = np.nan_to_num(lluvia, nan=0.0).astype("float32")
+    ll = cv2.GaussianBlur(ll, (0, 0), 0.9)
+    ll = cv2.resize(ll, (W, H), interpolation=cv2.INTER_CUBIC).clip(0, None)
+    rgba = np.zeros((H, W, 4), "float32")
+    # nubes: velo blanco, más opaco cuanto más alta y fría la nube
+    a = np.clip((280.0 - t) / (280.0 - 220.0), 0, 1)
     rgba[..., :3] = 255
-    rgba[..., 3] = (a * 170).astype("uint8")
-    ll = np.nan_to_num(lluvia, nan=0.0)
-    for umbral, color in ESCALA:
-        m = ll >= umbral
-        rgba[m, :3] = color
-        rgba[m, 3] = 215
+    rgba[..., 3] = a * 110
+    # lluvia: degradé continuo de colores y transparencia que sube de a poco
+    xs = np.log([p[0] for p in PALETA])
+    lv = np.log(np.maximum(ll, 1e-3))
+    for c in range(3):
+        rgba[..., c] = np.where(ll >= PALETA[0][0], np.interp(lv, xs, [p[1][c] for p in PALETA]), rgba[..., c])
+    al = np.clip((ll - 0.15) / 0.6, 0, 1) * 225
+    rgba[..., 3] = np.where(ll >= 0.15, np.maximum(al, rgba[..., 3]), rgba[..., 3])
     buf = io.BytesIO()
-    Image.fromarray(rgba, "RGBA").save(buf, "PNG")
+    Image.fromarray(rgba.clip(0, 255).astype("uint8"), "RGBA").save(buf, "PNG")
     return buf.getvalue()
+
+
+def rayos_por_cuadro(ray, ult):
+    """[[minutos antes de la última imagen, lat, lon]], con tope por cuadro de 10 min."""
+    import random
+    cubos = {}
+    for t, a, b in ray:
+        m = (ult - datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)).total_seconds() / 60
+        cubos.setdefault(int(m // 10), []).append([round(m, 1), round(a, 2), round(b, 2)])
+    out = []
+    rnd = random.Random(0)
+    for k, v in cubos.items():
+        out += v if len(v) <= RAYOS_POR_CUADRO else rnd.sample(v, RAYOS_POR_CUADRO)
+    return sorted(out)
 
 
 # ---------------------------------------------------------------- ciclo
@@ -395,7 +426,7 @@ def una_vez():
         "bounds": [[SUR, OESTE], [NORTE, ESTE]],
         "lluvia": hay_lluvia,
         "frames": frames,
-        "rayos": ray,
+        "rayos": rayos_por_cuadro(ray, ult),   # [minutos antes de ultima_imagen, lat, lon]
         "rayos_min": RAYOS_MIN,
         "rayos_ok": n_glm > 0,
         "puntos": puntos,
