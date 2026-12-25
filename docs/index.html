@@ -290,6 +290,16 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .solcab svg{width:18px;height:18px}
 .pcols{padding-left:30px;padding-right:30px}
 .plbl{font-size:.76rem}
+
+.nowc{margin:12px 0 4px;border-radius:16px;padding:12px 14px;background:#E2F0E6;border:1.5px solid #9CC9AA}
+.nowc[data-n="ojo"]{background:#FFF1D6;border-color:#E3B45C}
+.nowc[data-n="mal"]{background:#FBE1DB;border-color:#D9826E}
+.nowc p{margin:0 0 6px;line-height:1.3}
+.nowc p b{display:block;font-size:1.02rem}
+.nowc p span{font-size:.9rem;color:var(--texto)}
+.nowc small{display:block;color:var(--suave);font-size:.74rem;margin-top:4px}
+.rayo{font-size:16px;line-height:18px;text-align:center;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #000)}
+.rayo-ley{margin-right:5px}
 </style>
 </head>
 <body>
@@ -477,10 +487,68 @@ function horaAhora(F) {
 const NCORTO = { mar: "Mar", caminata: "Caminar", tejo: "Tejo", mates: "Mates", patio: "Comer al aire libre", amanecer: "Amanecer", atardecer: "Atardecer" };
 const ELARGO = { exc: "Excelente", mb: "Muy bueno", bueno: "Bueno", regular: "Regular", malo: "Malo", imposible: "Imposible" };
 const ECORTO = ELARGO;
+
+/* ---------- ahora mismo, según el satélite (cada 10 min) ---------- */
+window.NOW = null;
+function aplicarNowcast(idx) {
+  const F = window.F;
+  if (!idx || !idx.puntos || !idx.puntos[F.loc]) { window.NOW = null; pintarNowcast(); return; }
+  const edad = (Date.now() - new Date(idx.generado).getTime()) / 60000;
+  window.NOW = edad <= 40 ? { ...idx.puntos[F.loc], edad: Math.round(edad), ok: idx.rayos_ok, img: idx.ultima_imagen } : null;
+  pintarNowcast();
+  pintarPartitura();
+  pintarAct();
+}
+const intensidad = mm => mm >= 15 ? "muy fuerte" : mm >= 6 ? "fuerte" : mm >= 2 ? "moderada" : "débil";
+const minTxt = m => m <= 7 ? "en minutos" : `en unos ${Math.round(m / 5) * 5} minutos`;
+function pintarNowcast() {
+  const el = $("#nowcast"), N = window.NOW, F = window.F;
+  if (!el) return;
+  if (!N) { el.innerHTML = ""; return; }
+  const lug = F.lugar, msgs = [];
+  let nivel = "ok";
+  if (N.rayos_25km > 0 && N.rayo_ultimo_min <= 30) {
+    nivel = "mal";
+    msgs.push(`<b>⚡ Tormenta eléctrica cerca</b><span>Rayos a ${Math.round(N.rayo_km)} km de ${lug}, el último hace ${Math.max(1, N.rayo_ultimo_min)} min. Buscá refugio bajo techo y salí del agua.</span>`);
+  } else if (N.rayo_km != null && N.rayo_km <= 80) {
+    if (nivel === "ok") nivel = "ojo";
+    msgs.push(`<b>⚡ Rayos a ${Math.round(N.rayo_km)} km</b><span>Hay tormenta eléctrica en la zona (hace ${Math.max(1, N.rayo_hace_min)} min).</span>`);
+  }
+  if (N.llueve_mmh >= 0.5) {
+    if (nivel === "ok") nivel = "ojo";
+    msgs.push(`<b>🌧 Está lloviendo</b><span>Lluvia ${intensidad(N.llueve_mmh)} sobre ${lug}${N.max_2h_mmh >= 0.5 ? ", sigue en las próximas horas" : ""}.</span>`);
+  } else if (N.llega_min != null) {
+    if (nivel === "ok") nivel = "ojo";
+    msgs.push(`<b>🌧 Lluvia en camino</b><span>Llega ${minTxt(N.llega_min)}, ${intensidad(N.max_2h_mmh)}.</span>`);
+  }
+  if (!msgs.length) msgs.push(`<b>Sin lluvia ni rayos cerca</b><span>Nada en camino para las próximas 2 horas.</span>`);
+  el.innerHTML = `<div class="nowc" data-n="${nivel}">${msgs.map(m => `<p>${m}</p>`).join("")}
+    <small>Satélite GOES-19, imagen de las ${fmt(N.img, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} · se actualiza cada 10 minutos · <a href="#radar">ver radar</a></small></div>`;
+}
+// corrige las horas cercanas de la grilla con lo que ve el satélite (sólo para peor)
+const ORDEN_E = ["exc", "mb", "bueno", "regular", "malo", "imposible"];
+function ajusteAhora(f, h) {
+  const N = window.NOW;
+  if (!N) return null;
+  const ahora = new Date(), base = new Date(ahora);
+  const dif = (new Date(`${f}T${String(h).padStart(2, "0")}:30:00-03:00`) - ahora) / 60000;  // centro de la hora
+  if (dif < -30 || dif > 150) return null;
+  if (N.rayos_25km > 0 && N.rayo_ultimo_min <= 30 && dif <= 90) return { e: "imposible", aviso: "⚡ Hay rayos cerca" };
+  if (N.llueve_mmh >= 0.5 && dif <= 30) return { e: N.llueve_mmh >= 4 ? "imposible" : "malo", aviso: "🌧 Está lloviendo" };
+  if (N.llueve_mmh >= 0.5 && N.max_2h_mmh >= 0.5) return { e: "malo", aviso: "🌧 Sigue la lluvia" };
+  if (N.llega_min != null && dif + 30 >= N.llega_min) return { e: N.max_2h_mmh >= 4 ? "imposible" : "malo", aviso: "🌧 Llega la lluvia" };
+  return null;
+}
+function peor(c, aj) {
+  if (!aj) return c;
+  return ORDEN_E.indexOf(aj.e) > ORDEN_E.indexOf(c.e) ? { e: aj.e, m: false, aviso: aj.aviso, sat: true } : c;
+}
+
 function celdas(F) {
   return (F.actividades || []).filter(a => a.por_hora).map(a => {
     const c = {};
-    for (const d of a.dias) d.horas.forEach(x => c[`${d.fecha}T${x.hora}`] = { e: x.escala.id, m: x.mejor, aviso: x.aviso });
+    for (const d of a.dias) d.horas.forEach(x => c[`${d.fecha}T${x.hora}`] =
+      peor({ e: x.escala.id, m: x.mejor, aviso: x.aviso }, ajusteAhora(d.fecha, x.hora)));
     return { id: a.id, c };
   });
 }
@@ -577,7 +645,10 @@ function pintarAct() {
       ? `<p class="mejor-txt">Mejor momento del día: <b>★ ${esc(d.mejor)}</b>${d.escala ? ` (${esc(d.escala.txt.toLowerCase())})` : ""}</p>`
       : `<p class="mejor-txt">Ese día no hay un buen horario.</p>`) : "";
   const e = item.escala;
-  const avisoMar = a.id === "mar" && d.aviso ? `<p class="aviso-mar">⚠ ${esc(d.aviso)}</p>` : "";
+  const aj = a.por_hora && item.escala ? ajusteAhora(d.fecha, item.hora) : null;
+  const ajTxt = aj && ORDEN_E.indexOf(aj.e) > ORDEN_E.indexOf(item.escala.id)
+    ? `<p class="aviso-mar">${esc(aj.aviso)}: según el satélite, ahora es <b>${ELARGO[aj.e].toLowerCase()}</b> (el pronóstico de los modelos decía ${esc(item.escala.txt.toLowerCase())}).</p>` : "";
+  const avisoMar = ajTxt + (a.id === "mar" && d.aviso ? `<p class="aviso-mar">⚠ ${esc(d.aviso)}</p>` : "");
   const tira = a.por_hora ? `<div class="tira" role="group" aria-label="Elegir hora">
       ${d.horas.map(x => `<button class="hc ${x.mejor ? "es-mejor" : ""} ${x.escala && ["top", "exc"].includes(x.escala.id) ? "ideal" : ""}" data-e="${x.escala ? x.escala.id : ""}" data-h="${x.hora}" aria-pressed="${x.hora === SEL.hora}" title="${esc(x.veredicto)}">
         <span class="h">${x.hora} h</span>${x.cond ? icono(x.cond, x.dia) : ""}
@@ -741,6 +812,13 @@ async function iniciarRadar(F) {
   [{ n: "Bahía Blanca", c: [-38.72, -62.27] }, { n: "Monte Hermoso", c: [-38.985, -61.295] }].forEach(p =>
     L.circleMarker(p.c, { radius: 5, color: "#18211E", weight: 2, fillColor: "#fff", fillOpacity: 1 })
       .bindTooltip(p.n, { permanent: true, direction: "right", className: "rmarca", offset: [6, 0] }).addTo(R.mapa));
+  const ahoraMs = Date.now();
+  (R.idx.rayos || []).forEach(([t, la, lo]) => {
+    const min = (ahoraMs - new Date(t).getTime()) / 60000;
+    const op = Math.max(0.35, 1 - min / 40);
+    L.marker([la, lo], { interactive: false, keyboard: false, opacity: op,
+      icon: L.divIcon({ className: "rayo", html: "⚡", iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(R.mapa);
+  });
   const centro = F.loc === "mh" ? [-38.985, -61.295] : [-38.72, -62.27];
   R.mapa.setView(centro, 7.5);
   R.idx.frames.forEach(f => { const im = new Image(); im.src = RADAR_BASE + f.img; });  // precarga
@@ -752,6 +830,7 @@ async function iniciarRadar(F) {
   $("#radel").onclick = () => { pausar(); mostrarFrame(Math.min(R.idx.frames.length - 1, R.i + 1)); };
   const ultObs = R.idx.frames.map(f => f.tipo).lastIndexOf("obs");
   mostrarFrame(ultObs);
+  aplicarNowcast(R.idx);
   if (R.idx.lluvia === "ir") $("#rnota").textContent = "Fuente: satélite NOAA GOES-19, cada 10 minutos. La lluvia se estima con la temperatura de las nubes (cuanto más alta y fría la nube, más lluvia): marca bien tormentas y chaparrones, pero puede no ver lloviznas de nubes bajas. No es un radar en tierra. El pronóstico mueve las nubes según cómo se venían moviendo.";
 }
 
@@ -800,6 +879,7 @@ function render(F) {
   </header>
 
   ${alertasHTML(F)}
+  <section id="nowcast" aria-live="polite"></section>
 
   <section id="partitura" aria-label="¿Qué hacemos?"></section>
   <section class="act" id="act" aria-label="Detalle de la actividad"></section>
@@ -826,7 +906,7 @@ function render(F) {
 
   <p class="texto">${F.texto}</p>
 
-  <section class="radar" aria-label="Radar de lluvia">
+  <section class="radar" id="radar" aria-label="Radar de lluvia">
     <h2>Radar de lluvia</h2>
     <p class="nota">Nubes y lluvia vistas por satélite en la última hora y media, y hacia dónde van en las próximas 2 horas.</p>
     <div id="mapa" role="img" aria-label="Mapa con nubes y lluvia"></div>
@@ -844,6 +924,7 @@ function render(F) {
       <span><i style="background:rgb(250,220,40)"></i>Fuerte</span>
       <span><i style="background:rgb(230,40,40)"></i>Muy fuerte</span>
       <span><i style="background:rgb(200,40,200)"></i>Tormenta intensa</span>
+      <span><b class="rayo-ley">⚡</b>Rayos de los últimos 30 min</span>
     </div>
     <p class="rnota" id="rnota">Fuente: satélite NOAA GOES-19 (lluvia estimada por infrarrojo, cada 10 minutos). No es un radar en tierra: la lluvia débil de nubes bajas puede no verse. El pronóstico mueve las nubes según cómo se venían moviendo.</p>
   </section>

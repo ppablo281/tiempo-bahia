@@ -36,6 +36,9 @@ ANCHO = 420                     # píxeles de las imágenes (el alto sale de la 
 PASADO = 9                      # cuadros observados (1 h 30 min)
 FUTURO = 12                     # cuadros de pronóstico de 10 min (2 h)
 SALIDA = Path("radar_out")
+RAYOS_MIN = 30                  # minutos de rayos que se muestran
+PUNTOS = {"bb": (-38.725, -62.1693), "mh": (-38.985, -61.295)}
+RADIO_KM = 12                   # "lluvia sobre la ciudad": dentro de este radio
 MEMORIA = Path("radar_cache")   # cuadros ya procesados (para no rebajarlos)
 
 _s = requests.Session()
@@ -168,6 +171,104 @@ def lluvia_ir(nubes_k):
     return np.clip(r, 0, 100).astype("float32")
 
 
+# ---------------------------------------------------------------- rayos (GLM)
+_RE_GLM = re.compile(r"_s(\d{4})(\d{3})(\d{2})(\d{2})(\d{2})")
+
+
+def _glm_hora(key):
+    y, doy, hh, mm, ss = map(int, _RE_GLM.search(key).groups())
+    return datetime(y, 1, 1, hh, mm, ss, tzinfo=timezone.utc) + timedelta(days=doy - 1)
+
+
+def _glm_archivo(key):
+    """Rayos (flashes) de un archivo GLM de 20 s, sólo los de nuestra zona. Usa la memoria."""
+    import netCDF4
+    d = MEMORIA / "glm"
+    d.mkdir(parents=True, exist_ok=True)
+    c = d / (Path(key).name + ".json")
+    if c.exists():
+        return json.loads(c.read_text())
+    r = _s.get(f"{BUCKET}/{key}", timeout=60)
+    r.raise_for_status()
+    with netCDF4.Dataset("glm", memory=r.content) as ds:
+        lat = np.asarray(ds["flash_lat"][:], dtype="float64")
+        lon = np.asarray(ds["flash_lon"][:], dtype="float64")
+    m = (lat >= SUR - 0.5) & (lat <= NORTE + 0.5) & (lon >= OESTE - 0.5) & (lon <= ESTE + 0.5)
+    t = _glm_hora(key).strftime("%Y-%m-%dT%H:%M:%SZ")
+    out = [[t, round(float(a), 3), round(float(b), 3)] for a, b in zip(lat[m], lon[m])]
+    c.write_text(json.dumps(out))
+    return out
+
+
+def rayos():
+    """Rayos de los últimos RAYOS_MIN minutos en la zona: [[hora, lat, lon], ...]."""
+    from concurrent.futures import ThreadPoolExecutor
+    desde = datetime.now(timezone.utc) - timedelta(minutes=RAYOS_MIN)
+    keys = [k for _, k in listar("GLM-L2-LCFA", desde - timedelta(minutes=1))
+            if _glm_hora(k) >= desde]
+    out = []
+    with ThreadPoolExecutor(8) as ex:
+        for r in ex.map(lambda k: _ok(_glm_archivo, k), keys):
+            out += r or []
+    # limpiar memoria vieja
+    for p in (MEMORIA / "glm").glob("*.json") if (MEMORIA / "glm").exists() else []:
+        if p.stat().st_mtime < time.time() - 3600:
+            p.unlink()
+    log(f"[rayos] {len(keys)} archivos GLM, {len(out)} rayos en la zona")
+    return out, len(keys)
+
+
+def _ok(f, *a):
+    try:
+        return f(*a)
+    except Exception as e:
+        log(f"[rayos] {type(e).__name__}: {e}")
+        return None
+
+
+def _km(lat1, lon1, lat2, lon2):
+    lat1, lon1, lat2, lon2 = map(np.radians, (lat1, lon1, lat2, lon2))
+    a = np.sin((lat2 - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
+    return 6371 * 2 * np.arcsin(np.sqrt(a))
+
+
+def resumen_puntos(lluvia_obs, lluvia_pron, ult, ray, ahora):
+    """Para cada ciudad: ¿llueve ahora?, ¿cuándo llega la lluvia?, ¿hay rayos cerca?"""
+    LON, LAT = grilla()
+    lluvia_obs = np.nan_to_num(lluvia_obs)
+    lluvia_pron = [np.nan_to_num(l) for l in lluvia_pron]
+    out = {}
+    for loc, (la, lo) in PUNTOS.items():
+        d = _km(la, lo, LAT, LON)
+        cerca, zona = d <= RADIO_KM, d <= 40
+        ahora_mm = float(np.nanmax(np.where(cerca, lluvia_obs, 0)))
+        cerca_mm = float(np.nanmax(np.where(zona, lluvia_obs, 0)))
+        llega = None
+        maxi = 0.0
+        for i, l in enumerate(lluvia_pron):
+            v = float(np.nanmax(np.where(cerca, l, 0)))
+            maxi = max(maxi, v)
+            if llega is None and v >= 0.5:
+                llega = 10 * (i + 1) - int((ahora - ult).total_seconds() // 60)
+        rd = []
+        for t, a, b in ray:
+            km = float(_km(la, lo, a, b))
+            mins = (ahora - datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)).total_seconds() / 60
+            rd.append((km, mins))
+        r25 = [x for x in rd if x[0] <= 25]
+        out[loc] = {
+            "llueve_mmh": round(ahora_mm, 1),
+            "lluvia_cerca_mmh": round(cerca_mm, 1),
+            "llega_min": None if ahora_mm >= 0.5 else (max(llega, 5) if llega is not None else None),
+            "max_2h_mmh": round(maxi, 1),
+            "rayo_km": round(min(x[0] for x in rd), 1) if rd else None,
+            "rayo_hace_min": round(min(x[1] for x in rd if x[0] == min(y[0] for y in rd))) if rd else None,
+            "rayos_25km": len(r25),
+            "rayo_ultimo_min": round(min(x[1] for x in r25)) if r25 else None,
+        }
+    return out
+
+
 # ---------------------------------------------------------------- pronóstico
 def movimiento(nubes_hist):
     """Campo de movimiento (píxeles cada 10 min) con flujo óptico denso (DIS, OpenCV)
@@ -267,12 +368,26 @@ def una_vez():
         (SALIDA / nombre).write_bytes(png(nub_f[i], ll_f[i]))
         frames.append({"t": h.strftime("%Y-%m-%dT%H:%MZ"), "tipo": "pron", "img": nombre})
     hay_lluvia = "rrqpe" if rr else "ir"
+    try:
+        ray, n_glm = rayos()
+    except Exception:
+        log(f"[rayos] falló:\n{traceback.format_exc()}")
+        ray, n_glm = [], 0
+    try:
+        puntos = resumen_puntos(lluvia_hist[-1], ll_f, ult, ray, ahora)
+    except Exception:
+        log(f"[radar] no pude resumir las ciudades:\n{traceback.format_exc()}")
+        puntos = {}
     (SALIDA / "index.json").write_text(json.dumps({
         "generado": ahora.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "ultima_imagen": ult.strftime("%Y-%m-%dT%H:%MZ"),
         "bounds": [[SUR, OESTE], [NORTE, ESTE]],
         "lluvia": hay_lluvia,
         "frames": frames,
+        "rayos": ray,
+        "rayos_min": RAYOS_MIN,
+        "rayos_ok": n_glm > 0,
+        "puntos": puntos,
         "fuente": "NOAA GOES-19 banda 13 (nubes); lluvia estimada; pronóstico por flujo óptico",
     }))
     # limpiar memoria vieja
@@ -280,7 +395,8 @@ def una_vez():
         if p.stem < (ahora - timedelta(hours=3)).strftime("%Y%m%d%H%M"):
             p.unlink()
     log(f"[radar] última imagen {ult:%H:%M}Z, {len(obs)} observadas + {len(nub_f)} pronosticadas"
-        f" (lluvia: {'producto RRQPE' if rr else 'estimada con la temperatura de las nubes'})")
+        f" (lluvia: {'producto RRQPE' if rr else 'estimada con la temperatura de las nubes'}); "
+        f"ciudades: {json.dumps(puntos)}")
     return True
 
 
