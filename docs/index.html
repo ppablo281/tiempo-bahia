@@ -508,6 +508,20 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .pq{white-space:nowrap;flex:none}
 .pfila{padding:5px 0}
 .pf-txt{flex:1}
+
+.part-ayuda{font-size:.78rem;color:var(--suave);text-align:center;margin:10px 0 0}
+.hh-clima{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 8px}
+.hh-clima span{background:#fff;border-radius:12px;padding:7px 6px;font-size:.7rem;color:var(--suave);display:flex;flex-direction:column;line-height:1.2}
+.hh-clima b{font-size:1.05rem;color:var(--texto)}
+.hh-acts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.hh-act{all:unset;cursor:pointer;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;background:#fff;border-radius:14px;padding:10px 12px;border-left:6px solid var(--e)}
+.hh-act:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.hh-cab{display:flex;align-items:center;gap:8px}
+.hh-cab b{margin-left:auto;color:var(--e);font-size:.95rem}
+.hh-cab .fl{color:var(--suave)}
+.hh-cs{display:flex;flex-wrap:wrap;gap:4px}
+.hh-act .av{font-size:.75rem;color:var(--alerta);font-weight:700}
+.hoja-ic svg.icono{width:30px;height:30px}
 </style>
 </head>
 <body>
@@ -859,7 +873,7 @@ function pintarPartitura() {
     <div class="marco"><div class="pscroll"><div class="pcols">${cols}</div></div>
       <div class="plbls"><div class="cab"><span class="cab-h">${esc(dtxt(sel.f))}, ${sel.h} h</span></div><div class="plbl-lista">${lbls}</div></div></div>
     <div class="psol-wrap">${solDe(sel)}</div>
-    <div class="pdet">${detDe(sel)}</div>
+    <p class="part-ayuda">Tocá una hora para ver todos los datos, o una actividad para su detalle.</p>
     `;
   const sc = el.querySelector(".pscroll");
   if (sl != null) sc.scrollLeft = sl;
@@ -877,7 +891,6 @@ function pintarPartitura() {
     colEls.forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k(x)));
     el.querySelector(".cab-h").textContent = `${dtxt(x.f)}, ${x.h} h`;
     el.querySelector(".plbl-lista").innerHTML = lblsDe(x);
-    el.querySelector(".pdet").innerHTML = detDe(x);
     el.querySelector(".psol-wrap").innerHTML = solDe(x);
     bindFilas();
   };
@@ -894,23 +907,48 @@ function pintarPartitura() {
     });
   }, { passive: true });
   const elegir = act => { SEL.act = act; pintarPartitura(); abrirHoja(); };
-  colEls.forEach((b, n) => b.onclick = ev => {
-    const s2 = ev.target.closest(".psol");
+  // ventana con todos los datos de una hora, con flechas para pasar de hora
+  const hojaHora = n => {
+    const x = H[n], A = $("#act");
+    const ant = H[n - 1], sig = H[n + 1];
+    const et = y => !y ? "" : (y.f !== x.f ? dtxt(y.f) + " " : "") + y.h + " h";
+    A.innerHTML = `
+      <div class="hoja-top"><span class="hoja-ic">${icono(x.cond, x.dia)}</span>
+        <h3>${esc(dtxt(x.f))}, ${x.h} h</h3><button class="hoja-x" data-cerrar aria-label="Cerrar">✕</button></div>
+      <div class="hoja-nav">
+        <button class="hn" data-n="${n - 1}" ${ant ? "" : "disabled"} aria-label="Hora anterior">‹ ${esc(et(ant))}</button>
+        <span class="hn-act">${esc(F.condiciones[x.cond] || "")}</span>
+        <button class="hn" data-n="${n + 1}" ${sig ? "" : "disabled"} aria-label="Hora siguiente">${esc(et(sig))} ›</button>
+      </div>
+      <div class="hh-clima">
+        <span><b>${Math.round(x.temp)}°</b>sensación ${x.sens ?? "–"}°</span>
+        <span><b>${x.prob ?? 0}%</b>lluvia${x.lluvia >= 0.1 ? ` · ${String(x.lluvia).replace(".", ",")} mm` : ""}</span>
+        <span><b>${x.viento}</b>km/h ${esc(x.dir_txt || "")}${x.rafaga ? `, ráf. ${x.rafaga}` : ""}</span>
+        <span><b>${x.hum ?? "–"}%</b>humedad</span>
+      </div>
+      ${x.playa ? `<p class="pplaya" data-c="${x.playa.c}">${IC.playa}<span><b>${PLC[x.playa.c]}</b> · ${esc(x.playa.marea)} (${String(x.playa.h).replace(".", ",")} m)</span></p>` : ""}
+      <div class="hh-acts">${R.map(r => { const c = r.c[k(x)]; if (!c) return "";
+        return `<button class="hh-act" data-act="${r.id}" data-e="${c.e}">
+          <span class="hh-cab"><span class="pf-nom">${IC[r.id] || ""}${NCORTO[r.id]}</span><b>${c.m ? "★ " : ""}${ELARGO[c.e]}</b><span class="fl">›</span></span>
+          ${c.aviso ? `<span class="av">⚠ ${esc(c.aviso)}</span>` : ""}
+          <span class="hh-cs">${(c.cs || []).map(q => `<span class="pq" data-n="${q.nivel}">${esc(q.label)} <b>${esc(q.val)}</b></span>`).join("")}</span>
+        </button>`; }).join("") || '<p class="nada">A esta hora no hay actividades.</p>'}</div>`;
+    A.querySelectorAll(".hn").forEach(b => b.onclick = () => { const m = +b.dataset.n; if (!H[m]) return; marcar(H[m]); hojaHora(m); });
+    A.querySelectorAll(".hh-act").forEach(b => b.onclick = () => { HOJA_MODO = "act"; SEL.act = b.dataset.act; SEL.fecha = x.f; SEL.hora = x.h; pintarAct(); });
+  };
+  colEls.forEach((b, n) => b.onclick = () => {
     marcar(H[n]);
-    if (s2) return elegir(s2.dataset.act);
-    // centrar la columna tocada (sin que el scroll cambie la elección mientras se mueve)
-    porToque = true;
-    sc.scrollTo({ left: Math.max(0, b.offsetLeft - 4), behavior: "smooth" });
-    setTimeout(() => { porToque = false; }, 500);
+    abrirHoja(() => hojaHora(n));
   });
   bindFilas();
 }
 
 
 /* ---------- hoja de detalle (sube desde abajo) ---------- */
-function abrirHoja() {
+let HOJA_MODO = "act";
+function abrirHoja(pintar) {
   const h = $("#hoja");
-  pintarAct();
+  if (pintar) { HOJA_MODO = "hora"; pintar(); } else { HOJA_MODO = "act"; pintarAct(); }
   if (!h.hidden) return;
   h.hidden = false;
   requestAnimationFrame(() => h.classList.add("abierta"));
@@ -936,6 +974,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-cerrar]"))
 })();
 
 function pintarAct() {
+  if (HOJA_MODO === "hora") return;
   const F = window.F, A = F.actividades || [];
   const el = $("#act");
   if (!el) return;
