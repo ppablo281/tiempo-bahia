@@ -16,12 +16,14 @@ VEREDICTOS = {
     "mar": ("Buen momento para meterse", "Se puede, con reparos", "No es momento para meterse"),
     "tejo": ("Buen momento para el tejo", "Tejo con reparos", "Mejor otro momento"),
     "mates": ("Buen momento para unos mates", "Mates con reparos", "Mejor otro momento"),
+    "pile": ("Día de pile", "Pile con reparos", "Mejor otro día"),
     "caminata": ("Lindo para caminar", "Caminata con reparos", "Mejor no caminar ahora"),
     "amanecer": ("Buen amanecer", "Amanecer incierto", "Amanecer tapado"),
     "atardecer": ("Buen atardecer", "Atardecer incierto", "Atardecer tapado"),
 }
 NOMBRES = {
-    "patio": ("Comer al aire libre", "hora por hora, de 12 a 24 h"),
+    "patio": ("Cenar al aire libre", "de 20 a 24 h"),
+    "pile": ("Tarde de pile", "hora por hora, de 13 a 20 h"),
     "mar": ("Meterse al mar", "hora por hora, de 9 a 19 h"),
     "tejo": ("Jugar al tejo", "hora por hora, de 9 a 20 h"),
     "mates": ("Mates en el parque", "hora por hora, de 9 a 21 h"),
@@ -160,7 +162,7 @@ def patio_h(w, prev):
     ]
 
 
-HORARIOS = {"patio": range(12, 24), "mar": range(9, 20), "tejo": range(9, 21), "caminata": range(7, 22), "mates": range(9, 22)}
+HORARIOS = {"patio": range(20, 24), "pile": range(13, 20), "mar": range(9, 20), "tejo": range(9, 21), "caminata": range(7, 22), "mates": range(9, 22)}
 
 
 REPORTES = []  # reportes de la gente; los carga build()
@@ -298,6 +300,23 @@ def mates_h(w, prev):
             _viento(w, C["viento_ok"], C["viento_justo"]), ll]
 
 
+def pile_h(w, prev):
+    """Tarde de pile: calor de verdad, poco viento (mojado da frío), sol y sin lluvia."""
+    C = A["pile"]
+    t, sens = float(w["t2m"].iloc[0]), float(w["feels"].iloc[0])
+    nc = _lvl(round(t), C["calor_ok"], C["calor_justo"])
+    if t > C["calor_max"]:
+        nc = Nivel("justo", 0.7)
+    tcc = float(w["tcc"].iloc[0]) if "tcc" in w and not pd.isna(w["tcc"].iloc[0]) else np.nan
+    if np.isnan(tcc):
+        sol = _cuadro("sol", "Sol", "sin dato", "nubosidad", "info")
+    else:
+        val = "Pleno sol" if tcc < 25 else "Algo nublado" if tcc < 60 else "Nublado"
+        sol = _cuadro("sol", "Sol", val, f"{round(tcc)}% de nubes", _lvl(tcc, C["nubes_ok"], C["nubes_justo"], False))
+    return [_cuadro("calor", "Calor", f"{round(t)}°", f"sensación {round(sens)}°", nc), sol,
+            _viento(w, C["viento_ok"], C["viento_justo"]), _lluvia(w, C["prob_ok"], C["prob_justo"])]
+
+
 def caminata_h(w, prev):
     C = A["caminata"]
     sens, t = float(w["feels"].iloc[0]), float(w["t2m"].iloc[0])
@@ -309,7 +328,7 @@ def caminata_h(w, prev):
     return cs + ([pl] if pl else [])
 
 
-POR_HORA = {"patio": patio_h, "mar": mar_h, "tejo": tejo_h, "caminata": caminata_h, "mates": mates_h}
+POR_HORA = {"pile": pile_h, "patio": patio_h, "mar": mar_h, "tejo": tejo_h, "caminata": caminata_h, "mates": mates_h}
 RANGO = {"ok": 2, "justo": 1, "no": 0}
 
 
@@ -413,7 +432,7 @@ def build(fut, days, L, loc, reportes=None, mareas=None):
     h = fut.copy()
     loc_t = h["valid"].dt.tz_convert(config.TZ)
     h["date"], h["hl"] = loc_t.dt.date, loc_t.dt.hour
-    lista = (["mar", "caminata", "tejo"] if L.get("playa") else ["mates"]) + ["patio", "amanecer", "atardecer"]
+    lista = (["mar", "caminata", "tejo"] if L.get("playa") else ["pile", "mates"]) + ["patio", "amanecer", "atardecer"]
     sol = {d["fecha"]: (d["sol_sale"], d["sol_pone"]) for d in days}
     out = []
     for act in lista:

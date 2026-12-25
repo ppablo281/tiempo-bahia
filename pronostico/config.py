@@ -110,6 +110,12 @@ ACTIVIDADES = {
     # cuánta playa queda según la altura de la marea (m, mismo cero que las tablas del SHN),
     # pensado para las playas del centro de Monte Hermoso
     "playa": {"nada": 2.6, "poca": 2.1, "media": 1.4},
+    "pile": {    # tarde de pile (Bahía Blanca)
+        "calor_ok": 28, "calor_justo": 25, "calor_max": 38,   # °C de aire
+        "nubes_ok": 40, "nubes_justo": 75,                    # % de nubes
+        "viento_ok": 18, "viento_justo": 28,
+        "prob_ok": 20, "prob_justo": 40,
+    },
     "mates": {   # mates en el parque (Bahía Blanca)
         "sens_min": 16.0, "sens_max": 28.0,      # sensación térmica cómoda a la sombra
         "viento_ok": 15.0, "viento_justo": 25.0, # el viento enfría el mate y levanta tierra

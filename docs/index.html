@@ -288,7 +288,7 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .plbls .cab{height:100px;flex-direction:column;align-items:stretch;justify-content:space-between;padding:12px 8px 10px}
 .solcab{display:flex;align-items:center;gap:5px;font-weight:700;font-size:.78rem;color:var(--texto)}
 .solcab svg{width:18px;height:18px}
-.pcols{padding-left:calc(50% - 26px);padding-right:calc(50% - 26px)}
+.pcols{padding-left:4px;padding-right:60%}
 .plbl{font-size:.76rem}
 
 .nowc{margin:12px 0 4px;border-radius:16px;padding:12px 14px;background:#E2F0E6;border:1.5px solid #9CC9AA}
@@ -450,6 +450,64 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .plbl-pla small{color:#3d6f94}
 .pplaya{display:flex;align-items:center;gap:8px;margin:4px 0 2px;font-size:.88rem;color:#2d5878}
 .pplaya svg{width:20px;height:20px;flex:none}
+
+/* pantalla principal compacta (teléfono) */
+.top{align-items:center;flex-wrap:nowrap;margin-bottom:8px}
+.ciudades button{padding:6px 12px;font-size:.86rem}
+.emitido{font-size:.74rem;text-align:right;line-height:1.15}
+#app{padding-top:10px}
+.vista[data-v="hacemos"] #partitura{margin-top:0}
+.tavisos{all:unset;cursor:pointer;box-sizing:border-box;width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 8px;padding:7px 12px;border-radius:12px;background:#FFF1D6;font-size:.8rem;font-weight:700}
+.tavisos span[data-n="naranja"],.tavisos span[data-n="mal"],.tavisos span[data-n="rojo"]{color:#A33A12}
+.tavisos b{margin-left:auto;color:var(--suave)}
+.pcol .hd{height:78px;padding-bottom:6px}
+.pcol .hd .t{font-size:.92rem}
+.pcol .hd svg.icono{width:22px;height:22px}
+.pcel{height:36px}
+.pbar{height:11px}
+.pbar.m{height:16px}
+.plbls .cab{height:78px;padding:8px 8px 8px}
+.plbl{height:36px;font-size:.74rem}
+.plbl small{font-size:.64rem}
+.psoles{grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.psolc{flex-direction:column;align-items:flex-start;gap:0;padding:8px 10px;border-radius:14px}
+.ps-n{display:flex;align-items:center;gap:4px;font-size:.68rem;font-weight:700;opacity:.95}
+.ps-n svg{width:15px;height:15px;stroke:#fff}
+.ps-h{font-size:1.05rem;font-stretch:105%;font-variant-numeric:tabular-nums;margin-top:1px}
+.ps-e{font-size:.72rem;font-weight:700}
+.ps-d{font-size:.62rem;opacity:.85}
+.pdet{margin-top:10px;padding:8px 12px 2px}
+.pdet h3{font-size:.92rem;margin:0 0 2px}
+.pplaya{font-size:.78rem;margin:2px 0}
+.pplaya svg{width:16px;height:16px}
+.pfila{padding:6px 0;gap:8px}
+.pfila i{height:22px;width:5px}
+.pf-txt{gap:2px}
+.pf-nom{font-size:.86rem}
+.pf-nom svg{width:16px;height:16px}
+.pq{font-size:.66rem;padding:1px 6px}
+.pfila > b{font-size:.84rem}
+.tabs{padding-top:4px}
+.tabs button{padding:4px 2px}
+.tabs button svg{width:22px;height:22px}
+#app{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+
+.ciudades button{padding:6px 11px;font-size:.84rem;white-space:nowrap}
+.emitido{font-size:.7rem}
+.top{margin-bottom:6px}
+.tavisos{flex-direction:column;align-items:stretch;gap:2px;padding:6px 30px 6px 10px;position:relative;font-size:.76rem}
+.tavisos span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tavisos b{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+.psoles{margin-top:8px}
+.psolc{padding:7px 9px;min-width:0}
+.ps-n{white-space:nowrap}
+.ps-h{font-size:1rem;white-space:nowrap}
+.pdet{margin-top:8px}
+
+.pf-cs{flex-wrap:nowrap;overflow:hidden}
+.pq{white-space:nowrap;flex:none}
+.pfila{padding:5px 0}
+.pf-txt{flex:1}
 </style>
 </head>
 <body>
@@ -603,6 +661,8 @@ const IC = {
   patio: SVG('<path d="M4 10h16M6 10v9M18 10v9M3 7l9-4 9 4"/><path d="M9 14h6"/>'),
   mar: SVG('<path d="M2.5 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 4 2M2.5 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 4 2"/><circle cx="17" cy="6.5" r="2.5"/>'),
   tejo: SVG('<ellipse cx="12" cy="16" rx="7.5" ry="3"/><path d="M4.5 16v-2.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V16"/><path d="M12 4v6"/>'),
+  pile: SVG('<path d="M7 3v13M15 3v13M7 7h8M7 11h8"/><path d="M2 19c2-1.3 4-1.3 6 0s4 1.3 6 0 4-1.3 6 0"/>'),
+  sol: SVG('<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>'),
   playa: SVG('<path d="M12 4a8 8 0 0 1 8 8H4a8 8 0 0 1 8-8z"/><path d="M12 12v9"/><path d="M3 21c2-1 4-1 6 0s4 1 6 0 4-1 6 0"/>'),
   mates: SVG('<path d="M7 9h9l-1 9.5a3 3 0 0 1-3 2.5h-1a3 3 0 0 1-3-2.5z"/><path d="M8 9c0-2 1.5-3 3.5-3S15 7 15 9"/><path d="M13.5 6.5L17 2"/>'),
   caminata: SVG('<circle cx="13" cy="4.5" r="1.8"/><path d="M9.5 21l2-6 2.5 2v4M8 11l3-3.5 3.5 1.5 2 3.5M11 7.5l-1.5 6"/>'),
@@ -635,7 +695,7 @@ function horaAhora(F) {
 }
 
 /* ---------- partitura: todas las actividades, hora por hora ---------- */
-const NCORTO = { mar: "Mar", caminata: "Caminar", tejo: "Tejo", mates: "Mates", patio: "Comer al aire libre", amanecer: "Amanecer", atardecer: "Atardecer" };
+const NCORTO = { mar: "Mar", caminata: "Caminar", tejo: "Tejo", mates: "Mates", pile: "Pile", patio: "Cenar afuera", amanecer: "Amanecer", atardecer: "Atardecer" };
 const ELARGO = { exc: "Excelente", mb: "Muy bueno", bueno: "Bueno", regular: "Regular", malo: "Malo", imposible: "Imposible" };
 const ECORTO = ELARGO;
 
@@ -703,8 +763,26 @@ function peor(c, aj) {
   return ORDEN_E.indexOf(aj.e) > ORDEN_E.indexOf(c.e) ? { e: aj.e, m: false, aviso: aj.aviso, sat: true } : c;
 }
 
+
+// los motivos de la nota: primero lo que está mal o justo, hasta 3
+function motivos(cs) {
+  const ord = { no: 0, justo: 1, ok: 2, info: 3 };
+  const v = (cs || []).filter(q => q.nivel !== "info" || q.id === "olas").slice().sort((a, b) => ord[a.nivel] - ord[b.nivel]);
+  return v.slice(0, 2);
+}
+// una línea arriba de la grilla si hay alertas o lluvia/rayos cerca (lleva a "Hoy")
+function tiraAvisos(F) {
+  const A = F.alertas || [], N = window.NOW, xs = [];
+  if (N && N.rayos_25km > 0 && N.rayo_ultimo_min <= 30) xs.push(["mal", `⚡ Rayos a ${Math.round(N.rayo_km)} km`]);
+  else if (N && N.llueve_mmh >= 0.5) xs.push(["ojo", "🌧 Está lloviendo"]);
+  else if (N && N.llega_min != null && N.max_2h_mmh >= 1) xs.push(["ojo", `🌧 Posible lluvia en ${Math.round(N.llega_min / 5) * 5} min`]);
+  A.forEach(a => { const r = rangoAlerta(a); xs.push([a.nivel, `⚠ ${frase(a.tipo === "corto" ? (a.evento || "tormentas") : a.evento)}${r ? ` · ${r.ahora ? "hasta " + r.rango.replace(/^hasta (las )?/, "") : r.dia.toLowerCase() + " " + r.rango}` : ""}`]); });
+  if (!xs.length) return "";
+  return `<button class="tavisos" data-ir="hoy">${xs.slice(0, 2).map(([n, t]) => `<span data-n="${n}">${esc(t)}</span>`).join("")}<b>›</b></button>`;
+}
+
 function celdas(F) {
-  return (F.actividades || []).filter(a => a.por_hora).map(a => {
+  return (F.actividades || []).filter(a => a.por_hora && a.id !== "patio").map(a => {
     const c = {};
     for (const d of a.dias) d.horas.forEach(x => c[`${d.fecha}T${x.hora}`] =
       ({ ...peor({ e: x.escala.id, m: x.mejor, aviso: x.aviso }, ajusteAhora(d.fecha, x.hora)), cs: x.cuadros }));
@@ -758,37 +836,39 @@ function pintarPartitura() {
   const filasDe = sel => { const evSel = EV[k(sel)]; return R.map(r => { const c = r.c[k(sel)]; if (!c) return "";
     return `<button class="pfila" data-act="${r.id}" data-e="${c.e}"><i></i>
       <span class="pf-txt"><span class="pf-nom">${IC[r.id] || ""}${NCORTO[r.id]}</span>${c.aviso ? `<span class="av">⚠ ${esc(c.aviso)}</span>` : ""}
-        <span class="pf-cs">${(c.cs || []).map(q => `<span class="pq" data-n="${q.nivel}">${esc(q.label)} <b>${esc(q.val)}</b></span>`).join("")}</span></span>
+        <span class="pf-cs">${motivos(c.cs).map(q => `<span class="pq" data-n="${q.nivel}">${esc(q.label)} <b>${esc(q.val)}</b></span>`).join("")}</span></span>
       <b>${c.m ? "★ " : ""}${ELARGO[c.e]}</b><span class="fl">›</span></button>`; }).join(""); };
   // amanecer y atardecer del día elegido, uno al lado del otro
+  const cena = (F.actividades || []).find(a => a.id === "patio");
   const solDe = sel => {
-    // el del día elegido; si ya pasó (o no hay), el siguiente
+    // del día elegido; si ya pasó (o no hay), el siguiente
     const todos = Object.entries(EV).map(([kk, v]) => ({ ...v, f: kk.split("T")[0] })).sort((x, y) => x.f < y.f ? -1 : 1);
     const evs = ["amanecer", "atardecer"].map(id => todos.find(v => v.id === id && v.f >= sel.f)).filter(Boolean);
-    if (!evs.length) return "";
-    return `<div class="psoles">${evs.map(v => `<button class="psolc" data-act="${v.id}" data-f="${v.f}" data-e="${v.e}">
-      <span class="ps-ic">${IC[v.id]}</span><span class="ps-t"><span class="ps-n">${v.id === "amanecer" ? "Amanecer" : "Atardecer"} · ${esc(dtxt(v.f))}</span>
-      <b class="ps-h">${v.hora} h</b><span class="ps-e">${esc(v.txt)}</span></span></button>`).join("")}</div>`;
+    const cd = cena && (cena.dias.find(d => d.fecha >= sel.f && d.escala) || null);
+    const tarjeta = (id, f, e, nombre, hora, txt) => `<button class="psolc" data-act="${id}" data-f="${f}" data-e="${e}">
+      <span class="ps-n">${IC[id]}${nombre}</span><b class="ps-h">${hora}</b><span class="ps-e">${esc(txt)}</span><span class="ps-d">${esc(dtxt(f))}</span></button>`;
+    const html = evs.map(v => tarjeta(v.id, v.f, v.e, v.id === "amanecer" ? "Amanecer" : "Atardecer", v.hora, v.txt)).join("")
+      + (cd ? tarjeta("patio", cd.fecha, cd.escala.id, "Cenar afuera", cd.mejor ? cd.mejor.replace(/^de /, "").replace(" a ", "–") : "20–24 h", cd.escala.txt) : "");
+    return html ? `<div class="psoles">${html}</div>` : "";
   };
-  const detDe = sel => `<h3>${esc(dtxt(sel.f))}, a las ${sel.h} h · ${Math.round(sel.temp)}°</h3>
+  const detDe = sel => `<h3>${esc(dtxt(sel.f))}, ${sel.h} h · ${Math.round(sel.temp)}°</h3>
       ${sel.playa ? `<p class="pplaya" data-c="${sel.playa.c}">${IC.playa}<span><b>${PLC[sel.playa.c]}</b> · ${esc(sel.playa.marea)} (${String(sel.playa.h).replace(".", ",")} m)</span></p>` : ""}
       ${filasDe(sel) || '<p class="nada">A esta hora no hay actividades.</p>'}`;
   el.innerHTML = `
-    <h2 class="part-tit">¿Qué hacemos?</h2>
-    <p class="part-sub">Deslizá las horas y tocá una para ver todo. Las barras con aro son el mejor momento del día.</p>
+    ${tiraAvisos(F)}
     <div class="marco"><div class="pscroll"><div class="pcols">${cols}</div></div>
       <div class="plbls"><div class="cab"><span class="cab-h">${esc(dtxt(sel.f))}, ${sel.h} h</span></div><div class="plbl-lista">${lbls}</div></div></div>
     <div class="psol-wrap">${solDe(sel)}</div>
     <div class="pdet">${detDe(sel)}</div>
-    <div class="pley" aria-hidden="true">${Object.keys(ELARGO).map(e => `<span data-e="${e}">${ELARGO[e]}</span>`).join("")}</div>`;
+    `;
   const sc = el.querySelector(".pscroll");
   if (sl != null) sc.scrollLeft = sl;
-  else { const b = sc.querySelector('[aria-pressed="true"]'); if (b) sc.scrollLeft = Math.max(0, b.offsetLeft + b.offsetWidth / 2 - sc.clientWidth / 2); }
+  else { const b = sc.querySelector('[aria-pressed="true"]'); if (b) sc.scrollLeft = Math.max(0, b.offsetLeft - 4); }
   SEL.fecha = sel.f; SEL.hora = sel.h;
   // al deslizar, la hora elegida es la columna del medio: la derecha y el resumen la acompañan
   const colEls = [...sc.querySelectorAll(".pcol")];
   const bindFilas = () => el.querySelectorAll(".plbl,.pfila,.psolc").forEach(b => b.onclick = () => {
-    if (b.classList.contains("psolc")) SEL.fecha = b.dataset.f;
+    if (b.classList.contains("psolc")) { SEL.fecha = b.dataset.f; if (b.dataset.act === "patio") SEL.hora = 21; }
     elegir(b.dataset.act);
   });
   const marcar = x => {
@@ -807,7 +887,7 @@ function pintarPartitura() {
     pend = true;
     requestAnimationFrame(() => {
       pend = false;
-      const medio = sc.scrollLeft + sc.clientWidth / 2;
+      const medio = sc.scrollLeft + 30;   // la primera columna visible
       let mejor = 0, dm = 1e9;
       colEls.forEach((b, n) => { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - medio); if (d < dm) { dm = d; mejor = n; } });
       marcar(H[mejor]);
@@ -820,7 +900,7 @@ function pintarPartitura() {
     if (s2) return elegir(s2.dataset.act);
     // centrar la columna tocada (sin que el scroll cambie la elección mientras se mueve)
     porToque = true;
-    sc.scrollTo({ left: Math.max(0, b.offsetLeft + b.offsetWidth / 2 - sc.clientWidth / 2), behavior: "smooth" });
+    sc.scrollTo({ left: Math.max(0, b.offsetLeft - 4), behavior: "smooth" });
     setTimeout(() => { porToque = false; }, 500);
   });
   bindFilas();
@@ -1135,17 +1215,17 @@ async function iniciarRadar(F) {
 /* ---------- barra de secciones abajo ---------- */
 const TI = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const TABS = [
-  { v: "hoy", n: "Hoy", ic: TI('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>') },
-  { v: "hacemos", n: "¿Qué hacemos?", ic: TI('<path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="1.6"/>') },
+  { v: "hacemos", n: "Qué hacemos", ic: TI('<path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="1.6"/>') },
+  { v: "hoy", n: "Ahora", ic: TI('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>') },
   { v: "finde", n: "Finde", ic: TI('<path d="M3 20h18"/><path d="M5 20c1-4 3.5-6 7-6s6 2 7 6"/><path d="M12 14V4l6 3-6 3"/>') },
   { v: "radar", n: "Radar", ic: TI('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/>') },
   { v: "dias", n: "Días", ic: TI('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>') },
   { v: "mas", n: "Más", ic: TI('<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>') },
 ];
-let VISTA = (() => { try { const v = localStorage.getItem("vista"); return TABS.some(t => t.v === v) ? v : "hoy"; } catch (e) { return "hoy"; } })();
+let VISTA = (() => { try { const v = localStorage.getItem("vista2"); return TABS.some(t => t.v === v) ? v : "hacemos"; } catch (e) { return "hacemos"; } })();
 function mostrarVista(v, arriba) {
   VISTA = v;
-  try { localStorage.setItem("vista", v); } catch (e) {}
+  try { localStorage.setItem("vista2", v); } catch (e) {}
   document.querySelectorAll(".vista").forEach(x => x.classList.toggle("on", x.dataset.v === v));
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.v === v));
   if (v === "radar" && R.mapa) setTimeout(() => R.mapa.invalidateSize(), 30);
@@ -1291,7 +1371,7 @@ function render(F) {
     <div class="ciudades" role="group" aria-label="Ciudad">
       ${(F.localidades || [{ id: F.loc, nombre: F.lugar }]).map(l => `<button data-loc="${l.id}" aria-pressed="${l.id === F.loc}">${l.nombre}</button>`).join("")}
     </div>
-    <span class="emitido">Pronóstico de las ${F.emitido_local.split(" ")[1]} h</span>
+    <span class="emitido">Pronóstico<br>de las ${F.emitido_local.split(" ")[1]} h</span>
   </header>
 
 <div class="vista" data-v="hoy">
