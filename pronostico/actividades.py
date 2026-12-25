@@ -187,6 +187,51 @@ def _marea(hora):
     return _cuadro("marea", "Marea", val, det, "info")
 
 
+def playa_en(hora):
+    """Cuánta playa hay a esa hora según la marea: dict o None (si no hay mareas)."""
+    if not MAREAS or "horaria" not in MAREAS:
+        return None
+    H = MAREAS["horaria"]
+    hora = pd.Timestamp(hora).floor("h")
+    if hora not in H.index:
+        return None
+    h = float(H[hora])
+    sig = H.get(hora + pd.Timedelta(hours=1))
+    sube = sig is not None and float(sig) > h
+    P = A["playa"]
+    if h >= P["nada"]:
+        c, txt = "nada", "Casi sin playa"
+    elif h >= P["poca"]:
+        c, txt = "poca", "Poca playa"
+    elif h >= P["media"]:
+        c, txt = "media", "Playa media"
+    else:
+        c, txt = "mucha", "Mucha playa"
+    return {"c": c, "txt": txt, "h": round(h, 1), "sube": bool(sube),
+            "marea": ("marea alta" if c == "nada" else "marea casi alta" if c == "poca"
+                      else "marea baja" if c == "mucha" else "media marea") + (", subiendo" if sube else ", bajando")}
+
+
+# cómo afecta la playa disponible a cada actividad: (nivel, puntaje, comentario)
+EFECTO_PLAYA = {
+    "tejo": {"nada": ("no", 0.0, "no hay lugar para jugar"), "poca": ("no", 0.12, "casi no queda lugar para jugar"),
+             "media": ("ok", 0.9, "hay lugar"), "mucha": ("ok", 1.0, "lugar de sobra")},
+    "mar": {"nada": ("justo", 0.62, "todos apretados en la arena"), "poca": ("justo", 0.75, "poca arena para la sombrilla"),
+            "media": ("ok", 0.95, "lugar para todos"), "mucha": ("ok", 1.0, "lugar de sobra")},
+    "caminata": {"nada": ("justo", 0.55, "se camina por la arena blanda"), "poca": ("justo", 0.75, "franja de arena firme angosta"),
+                 "media": ("ok", 0.95, "buena franja para caminar"), "mucha": ("ok", 1.0, "arena firme de sobra")},
+}
+
+
+def _playa(hora, act):
+    p = playa_en(hora)
+    if not p:
+        return None
+    nivel, sc, com = EFECTO_PLAYA[act][p["c"]]
+    return _cuadro("playa", "Playa", p["txt"], f"{p['marea']} ({p['h']:.1f} m): {com}".replace(".", ","),
+                   Nivel(nivel, sc), blando=(act != "tejo"))
+
+
 def _aguavivas(prev, sst, hora=None):
     """Por ahora no cuenta para el veredicto: se va a basar en los reportes de la gente."""
     return _cuadro("aguavivas", "Aguavivas", "Próximamente", "con los reportes de la gente", "info", True)
@@ -217,9 +262,13 @@ def mar_h(w, prev):
         vw["det"] += ", viene del mar"
     cuadros += [vw, _lluvia(w, M["prob_ok"], M["prob_justo"]),
                 _aguavivas(prev, sst, w["valid"].iloc[0])]
-    m = _marea(w["valid"].iloc[0])
-    if m:
-        cuadros.append(m)
+    pl = _playa(w["valid"].iloc[0], "mar")
+    if pl:
+        cuadros.append(pl)
+    else:
+        m = _marea(w["valid"].iloc[0])
+        if m:
+            cuadros.append(m)
     return cuadros
 
 
@@ -231,8 +280,10 @@ def tejo_h(w, prev):
     antes = float(prev.tail(6)["precip"].sum()) if len(prev) else 0.0
     if antes >= 1 and ll["nivel"] == "ok":
         ll["nivel"], ll["det"] = "justo", "la arena puede estar mojada"
-    return [_viento(w, T["viento_ok"], T["viento_justo"]), ll,
-            _cuadro("calor", "Temperatura", f"{round(t)}°", f"sensación {round(sens)}°", nc)]
+    cs = [_viento(w, T["viento_ok"], T["viento_justo"]), ll,
+          _cuadro("calor", "Temperatura", f"{round(t)}°", f"sensación {round(sens)}°", nc)]
+    pl = _playa(w["valid"].iloc[0], "tejo")
+    return cs + ([pl] if pl else [])
 
 
 def mates_h(w, prev):
@@ -251,9 +302,11 @@ def caminata_h(w, prev):
     C = A["caminata"]
     sens, t = float(w["feels"].iloc[0]), float(w["t2m"].iloc[0])
     nc = _banda(sens, C["sens_min"], C["sens_max"])
-    return [_cuadro("calor", "Temperatura", f"{round(t)}°", f"sensación {round(sens)}°", nc),
-            _viento(w, C["viento_ok"], C["viento_justo"]),
-            _lluvia(w, C["prob_ok"], C["prob_justo"])]
+    cs = [_cuadro("calor", "Temperatura", f"{round(t)}°", f"sensación {round(sens)}°", nc),
+          _viento(w, C["viento_ok"], C["viento_justo"]),
+          _lluvia(w, C["prob_ok"], C["prob_justo"])]
+    pl = _playa(w["valid"].iloc[0], "caminata")
+    return cs + ([pl] if pl else [])
 
 
 POR_HORA = {"patio": patio_h, "mar": mar_h, "tejo": tejo_h, "caminata": caminata_h, "mates": mates_h}

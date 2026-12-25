@@ -464,6 +464,13 @@ def build(now, obs, loc="bb"):
         "cond": r["cond"], "dia": bool(r["is_day"]),
     } for _, r in fut.iterrows()]
 
+    if marea:   # cuánta playa hay en cada hora (Monte Hermoso)
+        from . import actividades as _act
+        _act.MAREAS = marea
+        for h in hourly_out:
+            p = _act.playa_en(pd.Timestamp(h["t"]))
+            if p:
+                h["playa"] = p
     now_block = hourly_out[0] if hourly_out else None
     sb = scoreboard(issued, obs, now)
     return {

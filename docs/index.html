@@ -439,6 +439,17 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .fd-lista b{color:var(--e)}
 .fd-av{margin:8px 0 0;font-size:.82rem;font-weight:700;color:#8E2420}
 .fd-ver-mas{all:unset;cursor:pointer;margin-top:10px;font-weight:700;font-size:.85rem;color:var(--tinta)}
+
+/* fila de playa (marea) */
+.ppla{gap:3px}
+.pl{display:block;width:36px;height:12px;border-radius:6px;background:#5BA4D6;overflow:hidden;position:relative}
+.pl i{position:absolute;left:0;top:0;bottom:0;background:#E9CF8F}
+.pl[data-c="mucha"] i{width:100%}.pl[data-c="media"] i{width:62%}.pl[data-c="poca"] i{width:32%}.pl[data-c="nada"] i{width:10%}
+.ppla em{font-style:normal;font-size:.7rem;font-weight:800;color:#3d6f94}
+.plbl-pla{cursor:default}
+.plbl-pla small{color:#3d6f94}
+.pplaya{display:flex;align-items:center;gap:8px;margin:4px 0 2px;font-size:.88rem;color:#2d5878}
+.pplaya svg{width:20px;height:20px;flex:none}
 </style>
 </head>
 <body>
@@ -592,6 +603,7 @@ const IC = {
   patio: SVG('<path d="M4 10h16M6 10v9M18 10v9M3 7l9-4 9 4"/><path d="M9 14h6"/>'),
   mar: SVG('<path d="M2.5 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 4 2M2.5 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 4 2"/><circle cx="17" cy="6.5" r="2.5"/>'),
   tejo: SVG('<ellipse cx="12" cy="16" rx="7.5" ry="3"/><path d="M4.5 16v-2.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V16"/><path d="M12 4v6"/>'),
+  playa: SVG('<path d="M12 4a8 8 0 0 1 8 8H4a8 8 0 0 1 8-8z"/><path d="M12 12v9"/><path d="M3 21c2-1 4-1 6 0s4 1 6 0 4-1 6 0"/>'),
   mates: SVG('<path d="M7 9h9l-1 9.5a3 3 0 0 1-3 2.5h-1a3 3 0 0 1-3-2.5z"/><path d="M8 9c0-2 1.5-3 3.5-3S15 7 15 9"/><path d="M13.5 6.5L17 2"/>'),
   caminata: SVG('<circle cx="13" cy="4.5" r="1.8"/><path d="M9.5 21l2-6 2.5 2v4M8 11l3-3.5 3.5 1.5 2 3.5M11 7.5l-1.5 6"/>'),
   amanecer: SVG('<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4M9.5 6.5L12 4l2.5 2.5M5 11.5l1.5 1M19 11.5l-1.5 1"/>'),
@@ -720,6 +732,7 @@ function pintarPartitura() {
   if (!R.length) { el.innerHTML = ""; return; }
   if (!(F.actividades || []).some(a => a.id === SEL.act)) SEL.act = R[0].id;
   const k = x => `${x.f}T${x.h}`;
+  const hayPlaya = F.horas.some(h => h.playa);
   const H = F.horas.map(h => ({ ...h, f: isoLocal(new Date(h.t)), h: +h.hora }))
     .filter(x => R.some(r => r.c[k(x)]));
   if (!H.length) { el.innerHTML = ""; return; }
@@ -733,10 +746,13 @@ function pintarPartitura() {
     const sol = "";
     return `<button class="pcol ${x.dia ? "" : "noche"} ${nuevo ? "nuevo-dia" : ""}" data-k="${k(x)}" aria-pressed="${x === sel}" aria-label="${dtxt(x.f)} a las ${x.h} h">
       <span class="hd">${tg}<span class="h">${x.h} h</span>${icono(x.cond, x.dia)}<span class="t">${Math.round(x.temp)}°</span></span>
+      ${hayPlaya ? `<span class="pcel ppla">${x.playa ? `<span class="pl" data-c="${x.playa.c}"><i></i></span><em>${x.playa.sube ? "↑" : "↓"}</em>` : ""}</span>` : ""}
       ${R.map(r => { const c = r.c[k(x)]; return `<span class="pcel">${c ? `<span class="pbar ${c.m ? "m" : ""} ${c.aviso ? "av" : ""}" data-e="${c.e}"></span>` : '<span class="pvac"></span>'}</span>`; }).join("")}
     </button>`;
   }).join("");
-  const lblsDe = sel => R.map(r => { const c = r.c[k(sel)];
+  const PLC = { nada: "Casi sin playa", poca: "Poca playa", media: "Playa media", mucha: "Mucha playa" };
+  const lblPlaya = sel => hayPlaya ? `<div class="plbl plbl-pla">${IC.playa}<span>Playa<small>${sel.playa ? PLC[sel.playa.c] : "—"}</small></span></div>` : "";
+  const lblsDe = sel => lblPlaya(sel) + R.map(r => { const c = r.c[k(sel)];
     return `<button class="plbl" data-act="${r.id}" aria-pressed="${r.id === SEL.act}" ${c ? `data-e="${c.e}"` : ""}>${IC[r.id] || ""}<span>${NCORTO[r.id]}<small>${c ? ELARGO[c.e] : "—"}</small></span></button>`; }).join("");
   const lbls = lblsDe(sel);
   const filasDe = sel => { const evSel = EV[k(sel)]; return R.map(r => { const c = r.c[k(sel)]; if (!c) return "";
@@ -755,6 +771,7 @@ function pintarPartitura() {
       <b class="ps-h">${v.hora} h</b><span class="ps-e">${esc(v.txt)}</span></span></button>`).join("")}</div>`;
   };
   const detDe = sel => `<h3>${esc(dtxt(sel.f))}, a las ${sel.h} h · ${Math.round(sel.temp)}°</h3>
+      ${sel.playa ? `<p class="pplaya" data-c="${sel.playa.c}">${IC.playa}<span><b>${PLC[sel.playa.c]}</b> · ${esc(sel.playa.marea)} (${String(sel.playa.h).replace(".", ",")} m)</span></p>` : ""}
       ${filasDe(sel) || '<p class="nada">A esta hora no hay actividades.</p>'}`;
   el.innerHTML = `
     <h2 class="part-tit">¿Qué hacemos?</h2>
