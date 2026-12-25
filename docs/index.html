@@ -813,7 +813,8 @@ async function iniciarRadar(F) {
     L.circleMarker(p.c, { radius: 5, color: "#18211E", weight: 2, fillColor: "#fff", fillOpacity: 1 })
       .bindTooltip(p.n, { permanent: true, direction: "right", className: "rmarca", offset: [6, 0] }).addTo(R.mapa));
   const ahoraMs = Date.now();
-  (R.idx.rayos || []).forEach(([t, la, lo]) => {
+  // los 400 más recientes alcanzan para ver dónde está la tormenta (y el celular no se traba)
+  (R.idx.rayos || []).slice().sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 400).forEach(([t, la, lo]) => {
     const min = (ahoraMs - new Date(t).getTime()) / 60000;
     const op = Math.max(0.35, 1 - min / 40);
     L.marker([la, lo], { interactive: false, keyboard: false, opacity: op,
