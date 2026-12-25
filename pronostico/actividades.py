@@ -21,7 +21,7 @@ VEREDICTOS = {
     "atardecer": ("Buen atardecer", "Atardecer incierto", "Atardecer tapado"),
 }
 NOMBRES = {
-    "patio": ("Comer afuera", "a la noche, de 20 a 24 h"),
+    "patio": ("Comer al aire libre", "hora por hora, de 12 a 24 h"),
     "mar": ("Meterse al mar", "hora por hora, de 9 a 19 h"),
     "tejo": ("Jugar al tejo", "hora por hora, de 9 a 20 h"),
     "mates": ("Mates en el parque", "hora por hora, de 9 a 21 h"),
@@ -99,12 +99,11 @@ def _veredicto(act, cuadros):
 # Escala para la gente: de "de lo mejor del año" a "imposible". La nota mezcla el
 # promedio de los cuadros con el peor (un solo cuadro malo arruina el plan).
 ESCALA = [  # (nota mínima, id, texto, frase, nivel para los colores de borde)
-    (98, "top", "De lo mejor del año", "Condiciones ideales: no te lo pierdas.", "ok"),
     (88, "exc", "Excelente", "Está para disfrutarlo de punta a punta.", "ok"),
     (75, "mb", "Muy bueno", "Muy lindo, con algún detalle menor.", "ok"),
     (60, "bueno", "Bueno", "Se puede, aunque algo no está perfecto.", "justo"),
-    (45, "valientes", "Sólo para valientes", "Hay cosas en contra: sólo si tenés muchas ganas.", "justo"),
-    (25, "esperaria", "Yo esperaría otro momento", "Va a haber momentos mucho mejores.", "no"),
+    (45, "regular", "Regular", "Se puede, pero hay cosas en contra.", "justo"),
+    (25, "malo", "Malo", "Mejor esperar otro momento.", "no"),
     (0, "imposible", "Imposible", "Las condiciones no dan.", "no"),
 ]
 
@@ -141,31 +140,27 @@ def _viento(w, ok, justo, rafaga_max=None):
 
 
 # ---------------------------------------------------------------- actividades
-def patio(g, prev):
-    """Comer afuera: manda la SENSACIÓN térmica (con aire seco y viento, 25° de
-    termómetro se sienten como 20°), más lluvia y viento entre las 20 y las 23 h."""
+def patio_h(w, prev):
+    """Comer al aire libre, una hora. Manda la SENSACIÓN térmica (con aire seco y
+    viento, 25° de termómetro se sienten como 20°): ni frío ni demasiado calor."""
     P = config.PATIO
-    if 21 not in g.index or 23 not in g.index:
-        return None
-    w = g.loc[[x for x in (20, 21, 22, 23) if x in g.index]]
-    t21, t23 = float(g.loc[21, "t2m"]), float(g.loc[23, "t2m"])
-    s21, s23 = float(g.loc[21, "feels"]), float(g.loc[23, "feels"])
-    falta = max(P["s21_min"] - s21, P["s23_min"] - s23)
-    if falta <= 0:   # sobra calor: más margen, mejor nota
+    t, sens = float(w["t2m"].iloc[0]), float(w["feels"].iloc[0])
+    falta = max(P["s_min"] - sens, sens - P["s_max"])
+    if falta <= 0:   # dentro de lo cómodo: más margen, mejor nota
         nt = Nivel("ok", round(0.94 + 0.06 * min(-falta / 3, 1), 3))
     elif falta <= P["margen_t"]:
         nt = Nivel("justo", round(0.75 - 0.15 * falta, 3))
     else:
         nt = Nivel("no", round(max(0.0, 0.15 - 0.05 * (falta - P["margen_t"])), 3))
+    det = "hace calor" if sens > P["s_max"] else "sensación térmica"
     return [
-        _cuadro("temp", "Sensación", f"{round(s21)}°",
-                f"a las 21 h (termómetro {round(t21)}°); {round(s23)}° a las 23 h", nt),
+        _cuadro("temp", "Sensación", f"{round(sens)}°", f"{det} (termómetro {round(t)}°)", nt),
         _lluvia(w, P["prob_max"], P["prob_max"] + 20),
         _viento(w, P["viento_max"], P["viento_max"] + P["margen_v"], P["rafaga_max"]),
     ]
 
 
-HORARIOS = {"mar": range(9, 20), "tejo": range(9, 21), "caminata": range(7, 22), "mates": range(9, 22)}
+HORARIOS = {"patio": range(12, 24), "mar": range(9, 20), "tejo": range(9, 21), "caminata": range(7, 22), "mates": range(9, 22)}
 
 
 REPORTES = []  # reportes de la gente; los carga build()
@@ -261,7 +256,7 @@ def caminata_h(w, prev):
             _lluvia(w, C["prob_ok"], C["prob_justo"])]
 
 
-POR_HORA = {"mar": mar_h, "tejo": tejo_h, "caminata": caminata_h, "mates": mates_h}
+POR_HORA = {"patio": patio_h, "mar": mar_h, "tejo": tejo_h, "caminata": caminata_h, "mates": mates_h}
 RANGO = {"ok": 2, "justo": 1, "no": 0}
 
 
@@ -379,12 +374,9 @@ def build(fut, days, L, loc, reportes=None, mareas=None):
                 if d:
                     dias.append(d)
                 continue
-            if act == "patio":
-                c = patio(gi, prev)
-            else:
-                if f not in sol:
-                    continue
-                c = _sol(gi, sol[f][0] if act == "amanecer" else sol[f][1], act)
+            if f not in sol:
+                continue
+            c = _sol(gi, sol[f][0] if act == "amanecer" else sol[f][1], act)
             if not c:
                 continue
             esc, nivel = _escala(c)

@@ -216,14 +216,12 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 }
 
 /* escala de la gente */
-:root{--e-top:#B8860B;--e-exc:#1E7A4C;--e-mb:#4E9A3C;--e-bueno:#9A8A12;--e-valientes:#C9771A;--e-esperaria:#C2532B;--e-imposible:#8E2420}
-[data-e="top"]{--e:var(--e-top)}[data-e="exc"]{--e:var(--e-exc)}[data-e="mb"]{--e:var(--e-mb)}[data-e="bueno"]{--e:var(--e-bueno)}
-[data-e="valientes"]{--e:var(--e-valientes)}[data-e="esperaria"]{--e:var(--e-esperaria)}[data-e="imposible"]{--e:var(--e-imposible)}
+:root{--e-exc:#1E7A4C;--e-mb:#4E9A3C;--e-bueno:#9A8A12;--e-regular:#C9771A;--e-malo:#C2532B;--e-imposible:#8E2420}
+[data-e="exc"]{--e:var(--e-exc)}[data-e="mb"]{--e:var(--e-mb)}[data-e="bueno"]{--e:var(--e-bueno)}
+[data-e="regular"]{--e:var(--e-regular)}[data-e="malo"]{--e:var(--e-malo)}[data-e="imposible"]{--e:var(--e-imposible)}
 .tarjeta[data-e]{border-color:var(--e)}
 .tarjeta[data-e] .ver{color:var(--e);margin-bottom:0}
 .frase{margin:2px 0 10px;color:var(--suave);font-size:.95rem}
-.tarjeta[data-e="top"]{background:linear-gradient(160deg,#FFF6D8,var(--papel) 55%);box-shadow:0 0 0 3px #F2D27A66}
-.tarjeta[data-e="top"] .ver::before{content:"🏆 "}
 .hc .b[data-e]{background:var(--e)}
 .hc .q{font-size:.62rem;font-weight:700;line-height:1.1;color:var(--e);margin-top:4px;min-height:1.4em;white-space:normal}
 .hc.ideal{border:2px solid var(--e);background:color-mix(in srgb,var(--e) 13%,var(--papel));transform:translateY(-2px)}
@@ -278,6 +276,20 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .pley{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 0}
 .pley span{font-size:.64rem;color:#fff;background:var(--e);padding:2px 7px;border-radius:99px;font-weight:700}
 .act .chips{display:none}
+
+.psolf{height:46px;width:100%;display:flex;align-items:flex-end;justify-content:center;position:relative}
+.psol{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;
+  background:var(--e);color:#fff;border-radius:99px;padding:4px 9px 4px 6px;white-space:nowrap;z-index:3;
+  box-shadow:0 4px 12px -5px var(--e)}
+.psol svg{width:17px;height:17px}
+.psol b{font-size:.8rem;font-variant-numeric:tabular-nums}
+.psol em{font-style:normal;font-size:.66rem;font-weight:700;opacity:.92}
+.psol::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:var(--e)}
+.plbls .cab{height:146px;flex-direction:column;align-items:stretch;justify-content:space-between;padding:12px 8px 10px}
+.solcab{display:flex;align-items:center;gap:5px;font-weight:700;font-size:.78rem;color:var(--texto)}
+.solcab svg{width:18px;height:18px}
+.pcols{padding-left:30px;padding-right:30px}
+.plbl{font-size:.76rem}
 </style>
 </head>
 <body>
@@ -446,8 +458,8 @@ function cuandoTxt(F, fecha, act) {
   const d = new Date(fecha + "T12:00:00-03:00");
   const largo = `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES_L[d.getUTCMonth()]}`;
   let rel = "";
-  if (fecha === hoy) rel = act === "patio" ? "Esta noche" : (act === "amanecer" ? "Hoy" : "Hoy");
-  else if (fecha === man) rel = act === "patio" ? "Mañana a la noche" : "Mañana";
+  if (fecha === hoy) rel = "Hoy";
+  else if (fecha === man) rel = "Mañana";
   return rel ? `${rel}, ${largo}` : largo[0].toUpperCase() + largo.slice(1);
 }
 function cortoDia(F, fecha) {
@@ -462,37 +474,40 @@ function horaAhora(F) {
 }
 
 /* ---------- partitura: todas las actividades, hora por hora ---------- */
-const NCORTO = { mar: "Mar", caminata: "Caminar", tejo: "Tejo", mates: "Mates", patio: "Comer afuera", amanecer: "Amanecer", atardecer: "Atardecer" };
-const ECORTO = { top: "Ideal", exc: "Excelente", mb: "Muy bueno", bueno: "Bueno", valientes: "Valientes", esperaria: "Esperaría", imposible: "Imposible" };
-const ELARGO = { top: "De lo mejor del año", exc: "Excelente", mb: "Muy bueno", bueno: "Bueno", valientes: "Sólo para valientes", esperaria: "Yo esperaría", imposible: "Imposible" };
+const NCORTO = { mar: "Mar", caminata: "Caminar", tejo: "Tejo", mates: "Mates", patio: "Comer al aire libre", amanecer: "Amanecer", atardecer: "Atardecer" };
+const ELARGO = { exc: "Excelente", mb: "Muy bueno", bueno: "Bueno", regular: "Regular", malo: "Malo", imposible: "Imposible" };
+const ECORTO = ELARGO;
 function celdas(F) {
-  const sol = Object.fromEntries((F.dias || []).map(d => [d.fecha, [d.sol_sale, d.sol_pone]]));
-  return (F.actividades || []).map(a => {
+  return (F.actividades || []).filter(a => a.por_hora).map(a => {
     const c = {};
-    for (const d of a.dias) {
-      if (a.por_hora) d.horas.forEach(x => c[`${d.fecha}T${x.hora}`] = { e: x.escala.id, m: x.mejor, aviso: x.aviso });
-      else {
-        let hs = [20, 21, 22, 23];
-        if (a.id !== "patio") {
-          const t = (sol[d.fecha] || [])[a.id === "amanecer" ? 0 : 1];
-          if (!t) continue;
-          const [hh, mm] = t.split(":").map(Number); hs = [hh + (mm >= 30 ? 1 : 0)];
-        }
-        hs.forEach(h => c[`${d.fecha}T${h}`] = { e: d.escala.id, m: false });
-      }
-    }
+    for (const d of a.dias) d.horas.forEach(x => c[`${d.fecha}T${x.hora}`] = { e: x.escala.id, m: x.mejor, aviso: x.aviso });
     return { id: a.id, c };
   });
+}
+// amanecer y atardecer: un evento en su hora, arriba de la grilla
+function eventosSol(F) {
+  const sol = Object.fromEntries((F.dias || []).map(d => [d.fecha, [d.sol_sale, d.sol_pone]]));
+  const ev = {};
+  for (const a of (F.actividades || []).filter(x => x.id === "amanecer" || x.id === "atardecer")) {
+    for (const d of a.dias) {
+      const t = (sol[d.fecha] || [])[a.id === "amanecer" ? 0 : 1];
+      if (!t) continue;
+      const hh = +t.split(":")[0];
+      ev[`${d.fecha}T${hh}`] = { id: a.id, hora: t, e: d.escala.id, txt: d.escala.txt };
+    }
+  }
+  return ev;
 }
 function pintarPartitura() {
   const F = window.F, el = $("#partitura");
   if (!el || !(F.actividades || []).length) { if (el) el.innerHTML = ""; return; }
-  const R = celdas(F);
-  if (!R.some(r => r.id === SEL.act)) SEL.act = R[0].id;
-  const H = F.horas.map(h => ({ ...h, f: isoLocal(new Date(h.t)), h: +h.hora }))
-    .filter(x => R.some(r => r.c[`${x.f}T${x.h}`]));
-  if (!H.length) { el.innerHTML = ""; return; }
+  const R = celdas(F), EV = eventosSol(F);
+  if (!R.length) { el.innerHTML = ""; return; }
+  if (!(F.actividades || []).some(a => a.id === SEL.act)) SEL.act = R[0].id;
   const k = x => `${x.f}T${x.h}`;
+  const H = F.horas.map(h => ({ ...h, f: isoLocal(new Date(h.t)), h: +h.hora }))
+    .filter(x => R.some(r => r.c[k(x)]) || EV[k(x)]);
+  if (!H.length) { el.innerHTML = ""; return; }
   let sel = H.find(x => x.f === SEL.fecha && x.h === SEL.hora) || H.find(x => x.f === SEL.fecha) || H[0];
   const viejo = el.querySelector(".pscroll"), sl = viejo ? viejo.scrollLeft : null;
   const hoy = isoLocal(new Date(F.emitido)), man = isoLocal(new Date(new Date(F.emitido).getTime() + 864e5));
@@ -500,20 +515,26 @@ function pintarPartitura() {
   const cols = H.map((x, i) => {
     const nuevo = i > 0 && x.f !== H[i - 1].f;
     const tg = i === 0 ? `<span class="tg ya">Ahora</span>` : nuevo ? `<span class="tg dd">${dtxt(x.f)}</span>` : "";
+    const ev = EV[k(x)];
+    const sol = ev ? `<span class="psol" data-act="${ev.id}" data-e="${ev.e}" title="${ev.id === "amanecer" ? "Amanecer" : "Atardecer"}: ${esc(ev.txt)}">
+        ${IC[ev.id]}<b>${ev.hora}</b><em>${esc(ev.txt)}</em></span>` : "";
     return `<button class="pcol ${x.dia ? "" : "noche"} ${nuevo ? "nuevo-dia" : ""}" data-k="${k(x)}" aria-pressed="${x === sel}" aria-label="${dtxt(x.f)} a las ${x.h} h">
+      <span class="psolf">${sol}</span>
       <span class="hd">${tg}<span class="h">${x.h} h</span>${icono(x.cond, x.dia)}<span class="t">${Math.round(x.temp)}°</span></span>
       ${R.map(r => { const c = r.c[k(x)]; return `<span class="pcel">${c ? `<span class="pbar ${c.m ? "m" : ""} ${c.aviso ? "av" : ""}" data-e="${c.e}"></span>` : '<span class="pvac"></span>'}</span>`; }).join("")}
     </button>`;
   }).join("");
   const lbls = R.map(r => { const c = r.c[k(sel)];
-    return `<button class="plbl" data-act="${r.id}" aria-pressed="${r.id === SEL.act}" ${c ? `data-e="${c.e}"` : ""}>${IC[r.id] || ""}<span>${NCORTO[r.id]}<small>${c ? ECORTO[c.e] : "—"}</small></span></button>`; }).join("");
+    return `<button class="plbl" data-act="${r.id}" aria-pressed="${r.id === SEL.act}" ${c ? `data-e="${c.e}"` : ""}>${IC[r.id] || ""}<span>${NCORTO[r.id]}<small>${c ? ELARGO[c.e] : "—"}</small></span></button>`; }).join("");
+  const evSel = EV[k(sel)];
   const filas = R.map(r => { const c = r.c[k(sel)]; if (!c) return "";
-    return `<button class="pfila" data-act="${r.id}" data-e="${c.e}"><i></i><span>${NCORTO[r.id]}${c.aviso ? `<span class="av">⚠ ${esc(c.aviso)}</span>` : ""}</span><b>${c.m ? "★ " : ""}${ELARGO[c.e]}</b><span class="fl">›</span></button>`; }).join("");
+    return `<button class="pfila" data-act="${r.id}" data-e="${c.e}"><i></i><span>${NCORTO[r.id]}${c.aviso ? `<span class="av">⚠ ${esc(c.aviso)}</span>` : ""}</span><b>${c.m ? "★ " : ""}${ELARGO[c.e]}</b><span class="fl">›</span></button>`; }).join("")
+    + (evSel ? `<button class="pfila" data-act="${evSel.id}" data-e="${evSel.e}"><i></i><span>${NCORTO[evSel.id]} a las ${evSel.hora}</span><b>${esc(evSel.txt)}</b><span class="fl">›</span></button>` : "");
   el.innerHTML = `
     <h2 class="part-tit">¿Qué hacemos?</h2>
     <p class="part-sub">Deslizá las horas y tocá una para ver todo. Las barras con aro son el mejor momento del día.</p>
     <div class="marco"><div class="pscroll"><div class="pcols">${cols}</div></div>
-      <div class="plbls"><div class="cab">${esc(dtxt(sel.f))}, ${sel.h} h</div>${lbls}</div></div>
+      <div class="plbls"><div class="cab"><span class="solcab">${IC.amanecer}Sol</span><span>${esc(dtxt(sel.f))}, ${sel.h} h</span></div>${lbls}</div></div>
     <div class="pdet"><h3>${esc(dtxt(sel.f))}, a las ${sel.h} h · ${Math.round(sel.temp)}°</h3>
       ${filas || '<p class="nada">A esta hora no hay actividades.</p>'}</div>
     <div class="pley" aria-hidden="true">${Object.keys(ELARGO).map(e => `<span data-e="${e}">${ELARGO[e]}</span>`).join("")}</div>`;
@@ -522,7 +543,11 @@ function pintarPartitura() {
   else { const b = sc.querySelector('[aria-pressed="true"]'); if (b) sc.scrollLeft = Math.max(0, b.offsetLeft - 8); }
   SEL.fecha = sel.f; SEL.hora = sel.h;
   const elegir = act => { SEL.act = act; pintarPartitura(); pintarAct(); $("#act").scrollIntoView({ behavior: "smooth", block: "start" }); };
-  el.querySelectorAll(".pcol").forEach(b => b.onclick = () => { const [f, h] = b.dataset.k.split("T"); SEL.fecha = f; SEL.hora = +h; pintarPartitura(); pintarAct(); });
+  el.querySelectorAll(".pcol").forEach(b => b.onclick = ev => {
+    const s2 = ev.target.closest(".psol");
+    const [f, h] = b.dataset.k.split("T"); SEL.fecha = f; SEL.hora = +h;
+    if (s2) return elegir(s2.dataset.act);
+    pintarPartitura(); pintarAct(); });
   el.querySelectorAll(".plbl,.pfila").forEach(b => b.onclick = () => elegir(b.dataset.act));
 }
 
@@ -551,16 +576,13 @@ function pintarAct() {
   const mejores = a.por_hora ? (d.mejor
       ? `<p class="mejor-txt">Mejor momento del día: <b>★ ${esc(d.mejor)}</b>${d.escala ? ` (${esc(d.escala.txt.toLowerCase())})` : ""}</p>`
       : `<p class="mejor-txt">Ese día no hay un buen horario.</p>`) : "";
-  const ESC = [["top","De lo mejor del año"],["exc","Excelente"],["mb","Muy bueno"],["bueno","Bueno"],["valientes","Sólo para valientes"],["esperaria","Esperaría"],["imposible","Imposible"]];
   const e = item.escala;
-  const escala = e ? `<div class="escala" aria-hidden="true">${ESC.map(([k, t]) => `<span data-e="${k}" class="${k === e.id ? "on" : ""}">${t}</span>`).join("")}</div>` : "";
-  const CORTO = { top: "Ideal", exc: "Excelente", mb: "Muy bueno", bueno: "Bueno", valientes: "Valientes", esperaria: "Esperaría", imposible: "No" };
   const avisoMar = a.id === "mar" && d.aviso ? `<p class="aviso-mar">⚠ ${esc(d.aviso)}</p>` : "";
   const tira = a.por_hora ? `<div class="tira" role="group" aria-label="Elegir hora">
       ${d.horas.map(x => `<button class="hc ${x.mejor ? "es-mejor" : ""} ${x.escala && ["top", "exc"].includes(x.escala.id) ? "ideal" : ""}" data-e="${x.escala ? x.escala.id : ""}" data-h="${x.hora}" aria-pressed="${x.hora === SEL.hora}" title="${esc(x.veredicto)}">
         <span class="h">${x.hora} h</span>${x.cond ? icono(x.cond, x.dia) : ""}
         <span class="t">${x.t != null ? x.t + "°" : "–"}</span><span class="w">${x.v != null ? x.v + " km/h" : ""}</span>
-        <span class="b" data-n="${x.nivel}" ${x.escala ? `data-e="${x.escala.id}"` : ""}></span><span class="q">${x.escala ? CORTO[x.escala.id] : ""}${x.aviso ? " ⚠" : ""}</span></button>`).join("")}
+        <span class="b" data-n="${x.nivel}" ${x.escala ? `data-e="${x.escala.id}"` : ""}></span><span class="q">${x.escala ? ELARGO[x.escala.id] : ""}${x.aviso ? " ⚠" : ""}</span></button>`).join("")}
     </div>` : "";
   el.innerHTML = `
     <div class="chips" role="group" aria-label="Actividad">

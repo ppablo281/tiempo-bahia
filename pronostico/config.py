@@ -80,11 +80,11 @@ USER_AGENT = "pronostico-bahia-blanca/1.0 (proyecto personal)"
 
 # "¿Patio esta noche?" — umbrales para comer afuera (ajustables)
 PATIO = {
-    "s21_min": 22.0,       # SENSACIÓN térmica mínima a las 21 h
-    "s23_min": 20.0,       # SENSACIÓN térmica mínima a las 23 h
-    "prob_max": 20,        # % máximo de probabilidad de lluvia entre 20 y 24 h
-    "viento_max": 20.0,    # km/h de viento sostenido máximo entre 20 y 24 h
-    "rafaga_max": 30.0,    # km/h de ráfaga máxima entre 20 y 24 h
+    "s_min": 22.0,         # SENSACIÓN térmica mínima cómoda
+    "s_max": 30.0,         # SENSACIÓN térmica máxima cómoda (al mediodía, el calor)
+    "prob_max": 20,        # % máximo de probabilidad de lluvia en esa hora
+    "viento_max": 20.0,    # km/h de viento sostenido máximo en esa hora
+    "rafaga_max": 30.0,    # km/h de ráfaga máxima en esa hora
     "margen_t": 4.0,       # hasta 4° por debajo cuenta como "justo" (cada grado baja la nota)
     "margen_v": 8.0,       # hasta 8 km/h por encima cuenta como "justo"
 }
