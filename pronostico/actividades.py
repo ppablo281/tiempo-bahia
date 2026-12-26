@@ -24,7 +24,7 @@ VEREDICTOS = {
 NOMBRES = {
     "patio": ("Cenar al aire libre", "de 20 a 24 h"),
     "pile": ("Tarde de pile", "hora por hora, de 13 a 20 h"),
-    "mar": ("Meterse al mar", "hora por hora, de 9 a 19 h"),
+    "mar": ("Bañarse en el mar", "hora por hora, de 9 a 19 h"),
     "tejo": ("Jugar al tejo", "hora por hora, de 9 a 20 h"),
     "mates": ("Mates en el parque", "hora por hora, de 9 a 21 h"),
     "caminata": ("Caminar por la playa", "hora por hora, de 7 a 21 h"),
@@ -230,7 +230,7 @@ def _playa(hora, act):
     if not p:
         return None
     nivel, sc, com = EFECTO_PLAYA[act][p["c"]]
-    return _cuadro("playa", "Playa", p["txt"], f"{p['marea']} ({p['h']:.1f} m): {com}".replace(".", ","),
+    return _cuadro("playa", "Marea", p["txt"], f"{p['marea']} ({p['h']:.1f} m): {com}".replace(".", ","),
                    Nivel(nivel, sc), blando=(act != "tejo"))
 
 
