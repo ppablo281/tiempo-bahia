@@ -1,0 +1,38 @@
+name: Mareas del SHN
+
+# Baja las tablas oficiales de marea de Monte Hermoso (SHN) y las guarda en la rama "shn".
+# Corre al subir este archivo y el 1 de cada mes (cuando el SHN publica años nuevos).
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/mareas-shn.yml"]
+  schedule:
+    - cron: "23 7 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bajar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Bajar tablas de marea
+        run: |
+          mkdir -p shn && cd shn
+          for p in MHER BELG; do
+            for y in $(seq $(( $(date +%Y) - 3 )) $(( $(date +%Y) + 2 ))); do
+              code=$(curl -s -o "${p}_${y}.json" -w "%{http_code}" --retry 3 "https://api.shn.gob.ar/tablas-marea/${p}/${y}")
+              echo "$p $y -> $code ($(wc -c < "${p}_${y}.json") bytes)"
+              [ "$code" = "200" ] || rm -f "${p}_${y}.json"
+            done
+          done
+          ls -l
+      - name: Guardar en la rama shn
+        run: |
+          cd shn
+          git init -q -b shn
+          git add -A
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Tablas de marea SHN $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shn
