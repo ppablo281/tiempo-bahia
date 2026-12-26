@@ -63,7 +63,7 @@ def candidate_inits(now):
 
 
 def is_available(init):
-    last = config.HORIZON_H - config.HORIZON_H % config.GEFS_STEP_H
+    last = config.HORIZON_H - config.HORIZON_H % 6
     member = config.GEFS_MEMBERS - 1
     return http_get(_path(init, member, last) + ".idx", ok404=True) is not None
 
@@ -73,7 +73,8 @@ def fetch(init):
     with tempfile.TemporaryDirectory() as tmp:
         jobs = [(init, m, fh, tmp)
                 for m in range(config.GEFS_MEMBERS)
-                for fh in range(config.GEFS_STEP_H, config.HORIZON_H + 1, config.GEFS_STEP_H)]
+                for fh in range(config.GEFS_STEP_H, config.HORIZON_H + 1, config.GEFS_STEP_H)
+                if fh <= config.HORARIO_H or fh % 6 == 0]   # después de 5 días, cada 6 h
         msgs = {k: [] for k in config.LOCATIONS}
         with ThreadPoolExecutor(12) as ex:
             for r in ex.map(_fetch_one, jobs):

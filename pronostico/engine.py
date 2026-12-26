@@ -302,7 +302,7 @@ def scoreboard(issued, obs, now):
             g = dl.groupby(["issued", "date"]).agg(pop=("pop", "max"), rain=("obs_rain", "max"),
                                                    lead=("lead_h", "mean"), n=("obs_rain", "size"))
             g = g[g["n"] >= 12]
-            for a, b, nombre in [(0, 24, "1 día"), (24, 48, "2 días"), (48, 72, "3 días"), (72, 120, "4 y 5 días")]:
+            for a, b, nombre in [(0, 24, "1 día"), (24, 48, "2 días"), (48, 72, "3 días"), (72, 120, "4 y 5 días"), (120, 240, "6 a 10 días")]:
                 sub = g[(g["lead"] > a) & (g["lead"] <= b)]
                 dias = sub.reset_index()["date"].nunique()
                 if dias >= 3:
@@ -442,6 +442,16 @@ def build(now, obs, loc="bb"):
                         "fuente": r["source"]}
 
     days = daily(fut, ens, obs, issue, weights, L)
+    # comparación con el clima histórico de la misma época (ERA5 1991-2025)
+    try:
+        from . import clima
+        for k, d in enumerate(days):
+            c = clima.comparar(loc, d["fecha"], d.get("tmax"), d.get("tmin"), d.get("viento_max"), d.get("prob_lluvia"))
+            if c:
+                d["clima"] = c
+            d["extendido"] = k >= 5
+    except Exception as e:
+        print(f"[clima] no pude comparar: {e}", flush=True)
     fut = add_marine(fut, loc, now)
     from .sources import alertas as _alertas, reportes as _reportes
     rep = _reportes.cargar(loc)

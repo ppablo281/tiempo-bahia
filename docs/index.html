@@ -562,11 +562,11 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .vista[data-v="radar"] .rescala{flex:none;margin-top:8px}
 .rinfo{all:unset;cursor:pointer;pointer-events:auto;width:32px;height:32px;border-radius:50%;background:#0f1c18e6;color:#fff;display:grid;place-items:center;font-weight:800;font-size:.9rem}
 
-.vista[data-v="finde"].on{display:flex;flex-direction:column;height:var(--alto)}
+.vista[data-v="finde"].on{display:flex;flex-direction:column;min-height:var(--alto)}
 .vista[data-v="finde"] #finde{flex:1;display:flex;flex-direction:column;min-height:0}
 .finde-total{margin:4px 0 10px;padding:14px 14px 16px}
 .ft-ver{font-size:1.9rem}
-.fdias2{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fdias2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}
 .fdc{all:unset;cursor:pointer;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;background:#fff;border-radius:18px;padding:12px;border-top:6px solid var(--e,#C9D3CC);min-width:0}
 .fdc:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
 .fdc.falta{color:var(--suave)}
@@ -624,6 +624,16 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .pdia-h{margin-left:auto;font-size:.95rem;font-weight:700;color:var(--suave);font-variant-numeric:tabular-nums}
 
 #partitura .cab-h{display:none}
+
+.fsel{display:flex;background:#DCE4DD;border-radius:99px;padding:3px;margin:2px 0 8px;align-self:flex-start}
+.fsel button{all:unset;cursor:pointer;padding:6px 14px;border-radius:99px;font-weight:700;font-size:.84rem;color:var(--suave)}
+.fsel button[aria-pressed="true"]{background:#fff;color:var(--texto)}
+.fdc-esp{font-size:.76rem;font-weight:800;color:#8a5a00;background:#FFF0C2;border-radius:8px;padding:2px 7px;align-self:flex-start}
+.fdc-clima{font-size:.72rem;font-weight:700;color:var(--suave)}
+.fd-clima{font-size:.86rem;margin:6px 0;background:#fff;border-radius:12px;padding:8px 10px}
+.fd-clima span{color:var(--suave);font-size:.75rem}
+.ext-nota{font-size:.8rem;color:#8a5a00;margin:0 0 6px}
+.dias .ext{color:#8a5a00;font-size:.6rem;margin-right:2px}
 </style>
 </head>
 <body>
@@ -943,6 +953,8 @@ function pintarPartitura() {
   let sel = H.find(x => x.f === SEL.fecha && x.h === SEL.hora) || H.find(x => x.f === SEL.fecha) || H[0];
   const viejo = el.querySelector(".pscroll"), sl = viejo ? viejo.scrollLeft : null;
   const hoy = isoLocal(new Date(F.emitido)), man = isoLocal(new Date(new Date(F.emitido).getTime() + 864e5));
+  const etiquetaDia = f => { const t = dtxt(f); if (t === "Hoy" || t === "Mañana") return t;
+    const dd = (F.dias || []).find(x => x.fecha === f); return dd && dd.extendido ? "Extendido" : ""; };
   const diaLargo = f => { const d = new Date(f + "T12:00:00-03:00"); return ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][d.getUTCDay()] + " " + d.getUTCDate(); };
   const dtxt = f => f === hoy ? "Hoy" : f === man ? "Mañana" : (() => { const d = new Date(f + "T12:00:00-03:00"); return DIAS[d.getUTCDay()].slice(0, 3) + " " + d.getUTCDate(); })();
   const cols = H.map((x, i) => {
@@ -983,7 +995,7 @@ function pintarPartitura() {
       ${filasDe(sel) || '<p class="nada">A esta hora no hay actividades.</p>'}`;
   el.innerHTML = `
     ${tiraAvisos(F)}
-    <div class="pdia" aria-live="polite"><b class="pdia-n">${esc(diaLargo(sel.f))}</b><span class="pdia-r">${esc(dtxt(sel.f) === "Hoy" || dtxt(sel.f) === "Mañana" ? dtxt(sel.f) : "")}</span><span class="pdia-h">${sel.h} h</span></div>
+    <div class="pdia" aria-live="polite"><b class="pdia-n">${esc(diaLargo(sel.f))}</b><span class="pdia-r">${esc(etiquetaDia(sel.f))}</span><span class="pdia-h">${sel.h} h</span></div>
     <div class="marco"><div class="pscroll"><div class="pcols">${cols}</div></div>
       <div class="plbls"><div class="cab"><span class="cab-h">${esc(dtxt(sel.f))}, ${sel.h} h</span></div><div class="plbl-lista">${lbls}</div></div></div>
     <div class="psol-wrap">${solDe(sel)}</div>
@@ -1005,7 +1017,7 @@ function pintarPartitura() {
     colEls.forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k(x)));
     el.querySelector(".cab-h").textContent = `${dtxt(x.f)}, ${x.h} h`;
     el.querySelector(".pdia-n").textContent = diaLargo(x.f);
-    el.querySelector(".pdia-r").textContent = ["Hoy", "Mañana"].includes(dtxt(x.f)) ? dtxt(x.f) : "";
+    el.querySelector(".pdia-r").textContent = etiquetaDia(x.f);
     el.querySelector(".pdia-h").textContent = `${x.h} h`;
     el.querySelector(".plbl-lista").innerHTML = lblsDe(x);
     el.querySelector(".psol-wrap").innerHTML = solDe(x);
@@ -1430,12 +1442,13 @@ function topProm(horas, n) {
   const v = (horas || []).map(h => h.escala ? h.escala.nota : 0).sort((a, b) => b - a).slice(0, n);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }
-function diasFinde(hoyISO) {
+let FINDE_SIG = false;   // false: este finde · true: el próximo
+function diasFinde(hoyISO, siguiente) {
   const d = new Date(hoyISO + "T12:00:00-03:00"), dow = d.getUTCDay();   // 0 dom … 6 sáb
   const mas = k => isoLocal(new Date(d.getTime() + k * 864e5));
-  if (dow === 6) return [hoyISO, mas(1)];
-  if (dow === 0) return [hoyISO];
-  return [mas(6 - dow), mas(7 - dow)];
+  let f = dow === 6 ? [hoyISO, mas(1)] : dow === 0 ? [hoyISO] : [mas(6 - dow), mas(7 - dow)];
+  if (siguiente) { const base = dow === 0 ? 6 : dow === 6 ? 7 : 6 - dow + 7; f = [mas(base), mas(base + 1)]; }
+  return f;
 }
 async function pintarFinde() {
   const el = $("#finde");
@@ -1443,7 +1456,7 @@ async function pintarFinde() {
   let F;
   try { F = await datosMH(); } catch (e) { el.innerHTML = `<p class="nota">No pude cargar el pronóstico de Monte Hermoso.</p>`; return; }
   const hoy = isoLocal(new Date(F.emitido));
-  const fechas = diasFinde(hoy);
+  const fechas = diasFinde(hoy, FINDE_SIG);
   const act = id => (F.actividades || []).find(a => a.id === id);
   const diaAct = (id, f) => { const a = act(id); return a && a.dias.find(x => x.fecha === f); };
   const NDIA = f => { const x = new Date(f + "T12:00:00-03:00"); return ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][x.getUTCDay()]; };
@@ -1457,7 +1470,7 @@ async function pintarFinde() {
     const k = Math.round((new Date(f + "T12:00:00-03:00") - new Date(F.emitido)) / 864e5);
     const al = (F.alertas || []).filter(a => { const h = new Date(a.hasta), de = a.desde ? new Date(a.desde) : new Date();
       return isoLocal(de) <= f && isoLocal(h) >= f; });
-    return { f, d, mar, cam, tej, atd, nota, e: nota != null ? notaEsc(nota) : null, conf: k <= 1 ? "alta" : k <= 3 ? "media" : "baja", al };
+    return { f, d, mar, cam, tej, atd, nota, e: nota != null ? notaEsc(nota) : null, conf: k <= 1 ? "alta" : k <= 3 ? "media" : k <= 5 ? "baja" : "muy baja", al };
   });
   const ok = filas.filter(x => !x.falta && x.nota != null);
   const faltan = filas.filter(x => x.falta);
@@ -1478,6 +1491,7 @@ async function pintarFinde() {
       <span class="fdc-r"><span>${IC.tejo}Tejo</span><b data-e="${x.tej && x.tej.escala ? x.tej.escala.id : ""}">${x.tej && x.tej.mejor ? esc(x.tej.mejor.replace(/^de /, "").replace(" a ", "–")) : "—"}</b></span>
       <span class="fdc-r"><span>${IC.atardecer}Atardecer</span><b data-e="${x.atd && x.atd.escala ? x.atd.escala.id : ""}">${x.atd && x.atd.escala ? esc(x.atd.escala.txt) : "—"}</b></span>
       ${x.mar && x.mar.aviso ? `<span class="fdc-av">⚠ Oleaje fuerte</span>` : ""}${x.al.map(a => `<span class="fdc-av">⚠ ${esc(frase(a.evento || "alerta"))}</span>`).join("")}
+      ${d.clima && d.clima.espectacular ? `<span class="fdc-esp">✨ Día espectacular</span>` : d.clima && d.clima.tmax_pct >= 90 ? `<span class="fdc-clima">🔥 Más caluroso que lo normal</span>` : d.clima && d.clima.tmax_pct <= 10 ? `<span class="fdc-clima">🧥 Más fresco que lo normal</span>` : ""}
       <span class="fdc-conf">confianza ${x.conf} · ver más ›</span>
     </button>`;
   };
@@ -1496,17 +1510,21 @@ async function pintarFinde() {
         ${x.tej ? `<li><span>${IC.tejo}Tejo</span><b data-e="${x.tej.escala ? x.tej.escala.id : ""}">${x.tej.mejor ? "★ " + esc(x.tej.mejor) : "sin buen horario"}</b></li>` : ""}
         ${x.atd ? `<li><span>${IC.atardecer}Atardecer ${esc(d.sol_pone)}</span><b data-e="${x.atd.escala ? x.atd.escala.id : ""}">${esc(x.atd.escala ? x.atd.escala.txt : "")}</b></li>` : ""}
       </ul>
+      ${d.clima ? `<p class="fd-clima">${d.clima.espectacular ? `<b>✨ ${esc(d.clima.espectacular)}.</b> ` : ""}${esc(d.clima.txt || "")}. <span>Comparado con 1991-2025.</span></p>` : ""}
       ${olas}${al}
       <button class="fd-ver-mas" data-f="${x.f}">Ver hora por hora en la grilla ›</button>
     </div>`;
   };
   el.innerHTML = `
+    <div class="fsel" role="group" aria-label="Qué fin de semana">
+      <button data-sig="0" aria-pressed="${!FINDE_SIG}">Este finde</button><button data-sig="1" aria-pressed="${FINDE_SIG}">El próximo</button>
+    </div>
     ${eT ? `<div class="finde-total" data-e="${eT}">
       <span class="ft-et">Escapada a Monte Hermoso · finde del ${+fechas[0].slice(8)}${fechas[1] ? ` y ${+fechas[1].slice(8)}` : ""}</span>
       <b class="ft-ver">${ELARGO[eT]}</b>
       <span class="ft-frase">${FRASE_FINDE[eT]}${mejor ? ` El mejor día es el ${NDIA(mejor.f).toLowerCase()}.` : ""}</span>
       <span class="ft-nota">${total}<small>/100</small></span>
-    </div>` : `<div class="finde-total vacio"><span class="ft-et">Escapada a Monte Hermoso</span><b class="ft-ver">Todavía es temprano</b><span class="ft-frase">El fin de semana entra en el pronóstico unos días antes.</span></div>`}
+    </div>` : `<div class="finde-total vacio"><span class="ft-et">Escapada a Monte Hermoso</span><b class="ft-ver">Todavía es temprano</b><span class="ft-frase">Ese fin de semana todavía está fuera del pronóstico (llega a 10 días).</span></div>`}
     <div class="fdias2">${filas.map(corto).join("")}</div>
     <p class="ayuda">Puntúo playa, caminata y tejo en sus mejores horas, más lluvia, viento y alertas. Tocá un día para ver el detalle.</p>`;
   const irGrilla = f => {
@@ -1514,6 +1532,7 @@ async function pintarFinde() {
     if (LOC !== "mh") { LOC = "mh"; try { localStorage.setItem("loc", "mh"); } catch (e) {} history.replaceState(null, "", "#mh"); SEL = { act: "mar", fecha: f, hora: 12 }; VISTA = "hacemos"; cargar(); return; }
     SEL.fecha = f; SEL.hora = 12; mostrarVista("hacemos", true);
   };
+  el.querySelectorAll(".fsel button").forEach(b => b.onclick = () => { FINDE_SIG = b.dataset.sig === "1"; pintarFinde(); });
   el.querySelectorAll(".fdc[data-f]").forEach(b => b.onclick = () => {
     const x = filas.find(y => y.f === b.dataset.f);
     popup({ titulo: `<h3>${NDIA(x.f)} ${+x.f.slice(8)} en Monte Hermoso</h3>`, cuerpo: detalle(x) },
@@ -1555,6 +1574,8 @@ function abrirDia(i) {
       <div class="hh-clima"><span><b>${d.tmax}°</b>máxima</span><span><b>${d.tmin}°</b>mínima</span>
         <span><b>${d.prob_lluvia}%</b>lluvia${d.lluvia_mm >= 0.5 ? ` · ${String(d.lluvia_mm).replace(".", ",")} mm` : ""}</span>
         <span><b>${d.viento_max}</b>km/h ${esc(d.viento_dir || "")}${d.rafaga_max ? `, ráf. ${d.rafaga_max}` : ""}</span></div>
+      ${d.clima ? `<p class="fd-clima">${d.clima.espectacular ? `<b>✨ ${esc(d.clima.espectacular)}.</b> ` : ""}${esc(d.clima.txt || "")}. <span>Comparado con 1991-2025.</span></p>` : ""}
+      ${d.extendido ? `<p class="ext-nota">Pronóstico extendido: a más de 5 días los modelos todavía pueden cambiar bastante.</p>` : ""}
       <p class="sol-dia">☀ Sale ${d.sol_sale} · se pone ${d.sol_pone}</p>
       <div class="wrap-horas"><table class="horas"><thead><tr><th>Hora</th><th></th><th>Temp</th><th>Sens.</th><th>Lluvia</th><th>Viento (ráf.)</th></tr></thead><tbody>${filas}</tbody></table></div>`,
   }, A => A.querySelectorAll(".hn").forEach(b => b.onclick = () => abrirDiaEn(+b.dataset.d)));
@@ -1676,7 +1697,7 @@ function render(F) {
         <span class="mx">${d.tmax}°</span></div></td>
       <td class="ll">${d.prob_lluvia >= 10 ? d.prob_lluvia + "%" : ""}<small>${d.lluvia_mm >= 0.5 ? d.lluvia_mm.toFixed(0) + " mm" : ""}</small></td>
       <td class="vi">${d.viento_dir}<br>${d.rafaga_max ? "ráf. " + d.rafaga_max : d.viento_max + " km/h"}</td>
-      <td class="fl-d">›</td>
+      <td class="fl-d">${d.clima && d.clima.espectacular ? "✨" : d.extendido ? '<small class="ext">ext.</small>' : ""}›</td>
     </tr>`).join("")}
   </table>
   <p class="ayuda">Tocá un día para verlo hora por hora.</p>

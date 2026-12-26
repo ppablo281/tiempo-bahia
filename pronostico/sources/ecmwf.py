@@ -25,7 +25,8 @@ def _steps(model, init):
     max_h = config.HORIZON_H
     if model == "ecmwf_ifs" and init.hour in (6, 18):
         max_h = min(max_h, 90)
-    return list(range(0, max_h + 1, step))
+    # el IFS va cada 3 h hasta 144 h y después cada 6 h
+    return [h for h in range(0, max_h + 1, step) if h <= 144 or h % 6 == 0]
 
 
 SOURCES = ["ecmwf", "azure", "aws"]  # servidor oficial primero; AWS a veces devuelve 503

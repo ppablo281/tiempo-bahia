@@ -20,7 +20,7 @@ from . import config, engine, mareas, store
 from .common import utcnow
 from .sources import alertas, ecmwf, gefs, gfs, gfswave, obs, reportes, smn_wrf
 
-TOTAL_BUDGET_S = 32 * 60      # tiempo total para bajar modelos
+TOTAL_BUDGET_S = 36 * 60      # tiempo total para bajar modelos
 SOURCE_BUDGET_S = {           # máximo por fuente
     "gfs": 8 * 60, "ecmwf_ifs": 8 * 60, "ecmwf_aifs": 6 * 60,
     "gefs": 8 * 60, "smn_wrf": 8 * 60, "gfswave": 4 * 60,
@@ -153,6 +153,13 @@ def main():
             log(f"[aguavivas] {len(r)} reportes recientes")
         except Exception as e:
             log(f"[aguavivas] falló: {e}")
+        from . import clima
+        for loc in config.LOCATIONS:
+            if clima.hace_falta(loc):
+                try:
+                    _with_timeout(clima.bajar, 200, loc)
+                except Exception as e:
+                    log(f"[clima] falló {loc}: {type(e).__name__}: {e}")
         if mareas.hace_falta(now):
             try:
                 _with_timeout(mareas.calcular, 600, now)

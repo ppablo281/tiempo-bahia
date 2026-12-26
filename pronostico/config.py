@@ -41,7 +41,8 @@ def issued_dir(loc):
 
 
 TZ = timezone(timedelta(hours=-3))  # Argentina, sin horario de verano
-HORIZON_H = 120                     # 5 días hora por hora
+HORIZON_H = 240                     # 10 días (después de los 5 días, con pasos de 3 a 6 h interpolados)
+HORARIO_H = 120                     # hasta acá hay datos hora por hora
 
 # Pesos iniciales de cada modelo (se reemplazan por pesos según acierto
 # cuando hay suficiente historia verificada).
@@ -138,4 +139,4 @@ ACTIVIDADES = {
 AGUAVIVAS_CSV = ""
 
 # Plazos para "Cómo me viene yendo" (horas de anticipación)
-PLAZOS = [(1, 6, "6 h"), (7, 24, "1 día"), (25, 48, "2 días"), (49, 72, "3 días"), (73, 120, "4 y 5 días")]
+PLAZOS = [(1, 6, "6 h"), (7, 24, "1 día"), (25, 48, "2 días"), (49, 72, "3 días"), (73, 120, "4 y 5 días"), (121, 240, "6 a 10 días")]

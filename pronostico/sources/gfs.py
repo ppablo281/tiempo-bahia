@@ -11,6 +11,7 @@ from .. import config
 from ..common import http_get, grib_points, messages_to_frames, all_points
 
 BASE = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25_1hr.pl"
+BASE_3H = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"   # después de 120 h, cada 3 h
 VARS = ["TMP", "DPT", "UGRD", "VGRD", "GUST", "APCP", "TCDC", "CAPE", "PRMSL"]
 LEVELS = ["2_m_above_ground", "10_m_above_ground", "surface",
           "entire_atmosphere", "mean_sea_level"]
@@ -29,7 +30,7 @@ def _url(init, fh):
         q[f"var_{v}"] = "on"
     for lv in LEVELS:
         q[f"lev_{lv}"] = "on"
-    return BASE + "?" + urlencode(q)
+    return (BASE if fh <= config.HORARIO_H else BASE_3H) + "?" + urlencode(q)
 
 
 def candidate_inits(now):
@@ -41,7 +42,7 @@ def candidate_inits(now):
 
 
 def is_available(init):
-    return http_get(_url(init, config.HORIZON_H), ok404=True) is not None
+    return http_get(_url(init, config.HORARIO_H), ok404=True) is not None
 
 
 def fetch(init):
@@ -49,7 +50,7 @@ def fetch(init):
     pts = all_points()
     msgs = {k: [] for k in pts}
     with tempfile.TemporaryDirectory() as tmp:
-        for fh in range(0, config.HORIZON_H + 1):
+        for fh in list(range(0, config.HORARIO_H + 1)) + list(range(config.HORARIO_H + 3, config.HORIZON_H + 1, 3)):
             data = http_get(_url(init, fh), ok404=True)
             if data is None:
                 continue
