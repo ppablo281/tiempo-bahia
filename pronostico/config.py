@@ -27,7 +27,7 @@ LOCATIONS = {
            # punto en el mar, frente a la playa, para olas y temperatura del agua
            "mar": (-39.25, -61.25),
            # nivel medio sobre el plano de reducción de las tablas del SHN (puerto Monte Hermoso)
-           "marea_nivel_medio": 1.94},
+           "marea_nivel_medio": 1.94, "marea_shn": "MHER"},
 }
 
 
