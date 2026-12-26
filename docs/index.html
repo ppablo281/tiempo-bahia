@@ -814,6 +814,16 @@ function aplicarNowcast(idx) {
   if (!idx || !idx.puntos || !idx.puntos[F.loc]) { window.NOW = null; pintarNowcast(); return; }
   const edad = (Date.now() - new Date(idx.generado).getTime()) / 60000;
   window.NOW = edad <= 40 ? { ...idx.puntos[F.loc], edad: Math.round(edad), ok: idx.rayos_ok, img: idx.ultima_imagen } : null;
+  // la lluvia del satélite sólo se cree si hay algo que la respalde: rayos o topes de
+  // tormenta cerca, la estación midiendo lluvia, o los modelos dándola probable
+  if (window.NOW) {
+    const N = window.NOW, o = F.observacion, h0 = (F.horas || [])[0] || {};
+    const estacion = o && /RA|DZ|SH|TS|lluv|llov|torm/i.test(o.fenomeno || "");
+    const secoEnEstacion = o && o.hace_min <= 90 && !estacion;   // la estación no ve nada
+    const modelos = (h0.prob || 0) >= 40;
+    N.creible = estacion || (N.confianza === "alta" && !(secoEnEstacion && !(N.rayos_25km > 0))) || (modelos && !secoEnEstacion);
+    if (!N.creible) { N.llueve_mmh = 0; N.llega_min = null; N.max_2h_mmh = 0; }
+  }
   // alertas del SMN más frescas (el radar las revisa cada 10 minutos)
   if (edad <= 40 && idx.alertas && idx.alertas[F.loc] && new Date(idx.generado) > new Date(F.generado || F.emitido)) {
     F.alertas = idx.alertas[F.loc];

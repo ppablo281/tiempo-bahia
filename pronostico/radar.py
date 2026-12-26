@@ -166,10 +166,15 @@ def cuadro(hora, keys):
 def lluvia_ir(nubes_k):
     """Lluvia estimada con la temperatura de brillo de las nubes (Auto-Estimator de
     NOAA/NESDIS, Vicente et al. 1998): R = 1.1183e11 · exp(-3.6382e-2 · T^1.2) mm/h.
-    Sólo para topes fríos (< 235 K); funciona para tormentas y chaparrones."""
-    t = np.nan_to_num(nubes_k, nan=300.0).astype("float64")
-    r = 1.1183e11 * np.exp(-3.6382e-2 * np.power(t, 1.2))
-    r[t >= 235.0] = 0.0
+    El método solo exagera con los mantos de nubes altas (cirros, yunques viejos), que
+    son fríos pero parejos y no llueven. Por eso sólo cuenta los núcleos: zonas más frías
+    que su entorno (nubes que crecen) o muy frías (< 212 K, tormenta profunda)."""
+    import cv2
+    t = np.nan_to_num(nubes_k, nan=300.0).astype("float32")
+    r = 1.1183e11 * np.exp(-3.6382e-2 * np.power(t.astype("float64"), 1.2))
+    entorno = cv2.GaussianBlur(t, (0, 0), 8)
+    nucleo = (t < 212.0) | (t < entorno - 3.0)
+    r[(t >= 235.0) | ~nucleo] = 0.0
     return np.clip(r, 0, 100).astype("float32")
 
 
@@ -245,7 +250,7 @@ def _km(lat1, lon1, lat2, lon2):
     return 6371 * 2 * np.arcsin(np.sqrt(a))
 
 
-def resumen_puntos(lluvia_obs, lluvia_pron, ult, ray, ahora):
+def resumen_puntos(lluvia_obs, lluvia_pron, ult, ray, ahora, nubes_obs=None):
     """Para cada ciudad: ¿llueve ahora?, ¿cuándo llega la lluvia?, ¿hay rayos cerca?"""
     LON, LAT = grilla()
     lluvia_obs = np.nan_to_num(lluvia_obs)
@@ -271,7 +276,14 @@ def resumen_puntos(lluvia_obs, lluvia_pron, ult, ray, ahora):
             mins = (ahora - datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)).total_seconds() / 60
             rd.append((km, mins))
         r25 = [x for x in rd if x[0] <= 25]
+        # ¿qué tan creíble es la lluvia del satélite? alta si hay rayos en la zona o
+        # topes de tormenta profunda (< 212 K) cerca; si no, puede ser sólo nube alta
+        rayos_zona = sum(1 for x in rd if x[0] <= 60)
+        tmin = float(np.nanmin(np.where(d <= 40, nubes_obs, 400))) if nubes_obs is not None else None
+        confianza = "alta" if (rayos_zona > 0 or (tmin is not None and tmin < 212)) else "baja"
         out[loc] = {
+            "confianza": confianza,
+            "tmin_k": None if tmin is None or tmin >= 400 else round(tmin, 1),
             "llueve_mmh": round(ahora_mm, 1),
             "lluvia_cerca_mmh": round(cerca_mm, 1),
             "llega_min": None if ahora_mm >= 0.5 else (max(llega, 5) if llega is not None else None),
@@ -416,7 +428,7 @@ def una_vez():
         log(f"[rayos] falló:\n{traceback.format_exc()}")
         ray, n_glm = [], 0
     try:
-        puntos = resumen_puntos(lluvia_hist[-1], ll_f, ult, ray, ahora)
+        puntos = resumen_puntos(lluvia_hist[-1], ll_f, ult, ray, ahora, nubes_hist[-1])
     except Exception:
         log(f"[radar] no pude resumir las ciudades:\n{traceback.format_exc()}")
         puntos = {}
