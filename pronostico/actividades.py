@@ -456,5 +456,5 @@ def build(fut, days, L, loc, reportes=None, mareas=None):
         if dias:
             nombre, franja = NOMBRES[act]
             out.append({"id": act, "nombre": nombre, "franja": franja, "por_hora": act in POR_HORA,
-                        "dias": dias[:5]})
+                        "dias": dias[:10]})
     return out

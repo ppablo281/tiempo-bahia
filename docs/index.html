@@ -1482,7 +1482,7 @@ async function pintarFinde() {
     const d = x.d, av = (x.mar && x.mar.aviso) || x.al.length;
     return `<button class="fdc" data-f="${x.f}" data-e="${x.e}">
       <span class="fdc-cab"><b class="fdc-dia">${NDIA(x.f)} ${+x.f.slice(8)}</b>${mejor && mejor.f === x.f ? '<span class="fd-top">mejor</span>' : ""}</span>
-      <span class="fdc-ver">${ELARGO[x.e]}${av ? " ⚠" : ""}</span>
+      <span class="fdc-ver">${x.e ? ELARGO[x.e] : "Sin datos"}${av ? " ⚠" : ""}</span>
       <span class="fdc-t">${icono(d.cond, true)}<b>${d.tmax}°</b>/${d.tmin}°</span>
       <span class="fdc-l">💧 ${d.prob_lluvia}% · 💨 ${d.viento_max} km/h</span>
       <span class="fdc-sep"></span>
@@ -1500,7 +1500,7 @@ async function pintarFinde() {
     const olas = x.mar && x.mar.aviso ? `<p class="fd-av">⚠ ${esc(x.mar.aviso)}</p>` : "";
     const al = x.al.map(a => `<p class="fd-av">⚠ ${esc(frase(a.nivel))}: ${esc(frase(a.tipo === "corto" ? a.descripcion : a.evento))}</p>`).join("");
     return `<div class="fd" data-e="${x.e}">
-      <p class="fd-ver">${ELARGO[x.e]} <span class="fd-conf">· confianza ${x.conf}</span></p>
+      <p class="fd-ver">${x.e ? ELARGO[x.e] : "Sin datos"} <span class="fd-conf">· confianza ${x.conf}</span></p>
       <div class="hh-clima"><span><b>${d.tmax}°</b>máxima</span><span><b>${d.tmin}°</b>mínima</span>
         <span><b>${d.prob_lluvia}%</b>lluvia${d.lluvia_mm >= 0.5 ? ` · ${String(d.lluvia_mm).replace(".", ",")} mm` : ""}</span>
         <span><b>${d.viento_max}</b>km/h${d.rafaga_max ? `, ráf. ${d.rafaga_max}` : ""}</span></div>
