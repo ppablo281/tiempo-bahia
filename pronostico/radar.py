@@ -168,13 +168,13 @@ def lluvia_ir(nubes_k):
     NOAA/NESDIS, Vicente et al. 1998): R = 1.1183e11 · exp(-3.6382e-2 · T^1.2) mm/h.
     El método solo exagera con los mantos de nubes altas (cirros, yunques viejos), que
     son fríos pero parejos y no llueven. Por eso sólo cuenta los núcleos: zonas más frías
-    que su entorno (nubes que crecen) o muy frías (< 212 K, tormenta profunda)."""
+    que su entorno y bajo 225 K (nubes que crecen) o muy frías (< 212 K, tormenta profunda)."""
     import cv2
     t = np.nan_to_num(nubes_k, nan=300.0).astype("float32")
     r = 1.1183e11 * np.exp(-3.6382e-2 * np.power(t.astype("float64"), 1.2))
     entorno = cv2.GaussianBlur(t, (0, 0), 8)
-    nucleo = (t < 212.0) | (t < entorno - 3.0)
-    r[(t >= 235.0) | ~nucleo] = 0.0
+    nucleo = (t < 212.0) | ((t < 225.0) & (t < entorno - 4.0))
+    r[~nucleo] = 0.0
     return np.clip(r, 0, 100).astype("float32")
 
 
