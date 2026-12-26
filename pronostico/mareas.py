@@ -79,21 +79,69 @@ def _extremos(t, h):
     return ext
 
 
+def _guardar(loc, now, tiempos, h, ext, fuente):
+    horarias = pd.Series(h, index=tiempos).resample("1h").mean()
+    data = {
+        "fuente": fuente,
+        "generado": now.isoformat(),
+        "hasta": tiempos[-1].isoformat(),
+        "horaria": {t.strftime("%Y-%m-%dT%H:%MZ"): round(float(v), 2) for t, v in horarias.items()},
+        "extremos": [{"t": t.strftime("%Y-%m-%dT%H:%MZ"), "tipo": tipo, "h": round(float(v), 2)}
+                     for t, tipo, v in ext],
+    }
+    archivo(loc).parent.mkdir(parents=True, exist_ok=True)
+    archivo(loc).write_text(json.dumps(data))
+    print(f"[mareas] {config.LOCATIONS[loc]['nombre']}: {len(ext)} pleamares/bajamares hasta "
+          f"{tiempos[-1]:%d/%m/%Y} ({fuente})", flush=True)
+
+
+def _con_shn(loc, L, now, tiempos):
+    """Tablas oficiales del SHN donde las hay; análisis armónico de esas tablas para lo que falta."""
+    from . import marea_shn
+    z0 = L.get("marea_nivel_medio", 0.0)
+    h, ext_oficial, _ = marea_shn.serie(L["marea_shn"], L["lat"], tiempos)
+    ext = []
+    hasta_oficial = ext_oficial.index[-1]
+    vals = ext_oficial.values
+    for k, (t, v) in enumerate(ext_oficial.items()):
+        if tiempos[0] <= t <= tiempos[-1]:
+            vecino = vals[k + 1] if k + 1 < len(vals) else vals[k - 1]
+            ext.append((t, "pleamar" if v > vecino else "bajamar", v - z0))
+    # después de la última tabla publicada: extremos de la predicción armónica
+    fuera = tiempos > hasta_oficial
+    if fuera.any():
+        tt = tiempos[fuera]
+        ext += [e for e in _extremos(tt, h[fuera] - z0)]
+    _guardar(loc, now, tiempos, h - z0, sorted(ext),
+             f"SHN (tablas oficiales hasta {hasta_oficial:%m/%Y}) + análisis armónico de esas tablas")
+
+
 def calcular(now=None, directorio=None):
     """Calcula y guarda la marea de cada playa. Devuelve las localidades hechas."""
-    import pyTMD.compute
     now = now or datetime.now(timezone.utc)
     t0 = now.replace(minute=0, second=0, microsecond=0) - timedelta(days=1)
     tiempos = pd.date_range(t0, t0 + timedelta(days=DIAS), freq=f"{PASO_MIN}min", tz="UTC")
     hechas = []
+    from . import marea_shn
+    pendientes = []
+    for loc, L in config.LOCATIONS.items():
+        if not L.get("playa"):
+            continue
+        if L.get("marea_shn") and marea_shn.hay_datos(L["marea_shn"]):
+            _con_shn(loc, L, now, tiempos)
+            hechas.append(loc)
+        else:
+            pendientes.append(loc)
+    if not pendientes:
+        return hechas
+    import pyTMD.compute
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(directorio) if directorio else Path(tmp)
         if not (base / "EOT20" / "ocean_tides").exists():
             if _descargar_eot20(base) == 0:
                 raise RuntimeError("el zip de EOT20 no trajo archivos de marea oceánica")
-        for loc, L in config.LOCATIONS.items():
-            if not L.get("playa"):
-                continue
+        for loc in pendientes:
+            L = config.LOCATIONS[loc]
             dt = tiempos.tz_convert(None).values.astype("datetime64[ns]")
             h = pyTMD.compute.tide_elevations(
                 np.array([L["lon"]]), np.array([L["lat"]]), dt,
@@ -102,29 +150,22 @@ def calcular(now=None, directorio=None):
             h = np.asarray(h).squeeze().astype(float)  # pyTMD ya devuelve metros
             if np.isnan(h).all():
                 raise RuntimeError(f"EOT20 no tiene datos cerca de {L['nombre']}")
-            ext = _extremos(tiempos, h)
-            horarias = pd.Series(h, index=tiempos).resample("1h").mean()
-            data = {
-                "fuente": "EOT20 (DGFI-TUM), calculado con pyTMD",
-                "generado": now.isoformat(),
-                "hasta": tiempos[-1].isoformat(),
-                "horaria": {t.strftime("%Y-%m-%dT%H:%MZ"): round(float(v), 2) for t, v in horarias.items()},
-                "extremos": [{"t": t.strftime("%Y-%m-%dT%H:%MZ"), "tipo": tipo, "h": round(float(v), 2)}
-                             for t, tipo, v in ext],
-            }
-            archivo(loc).parent.mkdir(parents=True, exist_ok=True)
-            archivo(loc).write_text(json.dumps(data))
+            _guardar(loc, now, tiempos, h, _extremos(tiempos, h), "EOT20 (DGFI-TUM), calculado con pyTMD")
             hechas.append(loc)
-            print(f"[mareas] {L['nombre']}: {len(ext)} pleamares/bajamares hasta {tiempos[-1]:%d/%m/%Y}", flush=True)
     return hechas
 
 
 def hace_falta(now):
+    from . import marea_shn
     for loc, L in config.LOCATIONS.items():
         if not L.get("playa"):
             continue
         p = archivo(loc)
         if not p.exists():
+            return True
+        # hay tablas del SHN nuevas y la marea guardada todavía no las usa
+        if L.get("marea_shn") and marea_shn.hay_datos(L["marea_shn"]) and \
+                not json.loads(p.read_text()).get("fuente", "").startswith("SHN"):
             return True
         hasta = datetime.fromisoformat(json.loads(p.read_text())["hasta"])
         if hasta - now < timedelta(days=30):

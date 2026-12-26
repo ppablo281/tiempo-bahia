@@ -7,3 +7,4 @@ xarray>=2024.1
 xgboost>=2.0
 netCDF4>=1.6
 pyTMD>=3.1,<4
+utide>=0.3
