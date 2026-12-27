@@ -261,9 +261,50 @@ def add_marine(fut, loc, now):
     return fut
 
 
+BANDAS_PROB = [(0, 10, "0 a 10%"), (10, 30, "10 a 30%"), (30, 50, "30 a 50%"),
+               (50, 70, "50 a 70%"), (70, 101, "70% o más")]
+
+
+def lluvia_horaria(issued, obs, since):
+    """Compara, hora por hora, la probabilidad que dije con si llovió o no en esa hora.
+    Para no contar la misma hora muchas veces, en cada plazo uso el promedio de lo que dije."""
+    if "pop" not in issued:
+        return None
+    dl = issued[issued["valid"] >= since].merge(
+        obs[["time", "rain"]].rename(columns={"time": "valid", "rain": "obs_rain"}), on="valid")
+    dl = dl.dropna(subset=["obs_rain", "pop"])
+    if dl.empty:
+        return None
+    res = {"horas": 0, "horas_lluvia": 0, "calibracion": [], "por_plazo": []}
+    # calibración: lo dicho entre 1 y 24 h antes
+    c = dl[dl["lead_h"].between(1, 24)].groupby("valid").agg(pop=("pop", "mean"), llovio=("obs_rain", "max"))
+    res["horas"], res["horas_lluvia"] = int(len(c)), int((c["llovio"] > 0).sum())
+    for a, b, nombre in BANDAS_PROB:
+        sub = c[(c["pop"] >= a) & (c["pop"] < b)]
+        if len(sub) >= 5:
+            res["calibracion"].append({"rango": nombre, "horas": int(len(sub)),
+                                       "llovio_pct": int(round(100 * (sub["llovio"] > 0).mean()))})
+    for a, b, nombre in [(0, 24, "1 día"), (24, 48, "2 días"), (48, 72, "3 días"),
+                         (72, 120, "4 y 5 días"), (120, 240, "6 a 10 días")]:
+        g = dl[(dl["lead_h"] > a) & (dl["lead_h"] <= b)].groupby("valid").agg(
+            pop=("pop", "mean"), llovio=("obs_rain", "max"))
+        if len(g) < 48:
+            continue
+        lluvia = g[g["llovio"] > 0]
+        avisos = g[g["pop"] >= 50]
+        res["por_plazo"].append({
+            "plazo": nombre, "horas": int(len(g)), "horas_lluvia": int(len(lluvia)),
+            # de las horas en que llovió, ¿en cuántas había dicho 30% o más?
+            "anticipadas": int(round(100 * (lluvia["pop"] >= 30).mean())) if len(lluvia) else None,
+            # de las horas en que dije 50% o más, ¿en cuántas llovió?
+            "avisos": int(len(avisos)),
+            "avisos_ok": int(round(100 * (avisos["llovio"] > 0).mean())) if len(avisos) else None})
+    return res
+
+
 def scoreboard(issued, obs, now):
     out = {"dias": config.SKILL_WINDOW_DAYS, "mae_temp": {}, "n": 0, "ayer": None,
-           "acierto_lluvia_dias": None, "por_plazo": [], "lluvia_por_plazo": []}
+           "por_plazo": [], "lluvia_horas": None}
     if issued.empty or obs.empty:
         return out
     since = now - pd.Timedelta(days=config.SKILL_WINDOW_DAYS)
@@ -291,33 +332,8 @@ def scoreboard(issued, obs, now):
                 fila[k] = round(float(e.abs().mean()), 1) if len(e) >= 12 else None
         if fila["n"] >= 12:
             out["por_plazo"].append(fila)
-    # lluvia por plazo: para cada pronóstico emitido y cada día, ¿dije >= 50% y llovió (o al revés)?
-    out["lluvia_por_plazo"] = []
-    if "pop" in issued:
-        dl = issued[issued["valid"] >= since].merge(
-            obs[["time", "rain"]].rename(columns={"time": "valid", "rain": "obs_rain"}), on="valid")
-        dl = dl.dropna(subset=["obs_rain"])
-        if not dl.empty:
-            dl["date"] = dl["valid"].dt.tz_convert(config.TZ).dt.date
-            g = dl.groupby(["issued", "date"]).agg(pop=("pop", "max"), rain=("obs_rain", "max"),
-                                                   lead=("lead_h", "mean"), n=("obs_rain", "size"))
-            g = g[g["n"] >= 12]
-            for a, b, nombre in [(0, 24, "1 día"), (24, 48, "2 días"), (48, 72, "3 días"), (72, 120, "4 y 5 días"), (120, 240, "6 a 10 días")]:
-                sub = g[(g["lead"] > a) & (g["lead"] <= b)]
-                dias = sub.reset_index()["date"].nunique()
-                if dias >= 3:
-                    acierto = ((sub["pop"] >= 50) == (sub["rain"] > 0)).mean()
-                    llovio = int(sub.reset_index().groupby("date")["rain"].max().gt(0).sum())
-                    out["lluvia_por_plazo"].append({"plazo": nombre, "acierto": int(round(100 * acierto)),
-                                                    "dias": int(dias), "dias_lluvia": llovio})
-    # lluvia por día: ¿dije >= 50% y llovió (o al revés)?
-    d["date"] = d["valid"].dt.tz_convert(config.TZ).dt.date
-    if "pop" in d:
-        per = d.dropna(subset=["obs_rain"]).groupby("date").agg(
-            pop=("pop", "max"), rain=("obs_rain", "max"), n=("obs_rain", "size"))
-        per = per[per["n"] >= 12]
-        if len(per) >= 3:
-            out["acierto_lluvia_dias"] = int(round(100 * ((per["pop"] >= 50) == (per["rain"] > 0)).mean()))
+    # lluvia hora por hora: a tal hora dije X%, ¿llovió a esa hora? (la estación reporta lluvia cada hora)
+    out["lluvia_horas"] = lluvia_horaria(issued, obs, since)
     # ayer: lo que dije la noche anterior vs lo que pasó
     yday = (now.astimezone(config.TZ) - timedelta(days=1)).date()
     start = pd.Timestamp(yday, tz=config.TZ).tz_convert("UTC")
@@ -333,6 +349,13 @@ def scoreboard(issued, obs, now):
                            "dije_min": round(float(f["t2m"].min())), "fue_min": round(float(o["t2m"].min())),
                            "dije_lluvia": int(f["pop"].max()) if "pop" in f else None,
                            "llovio": bool((o["rain"] > 0).any())}
+            if "pop" in f:
+                fh = f.assign(hl=f["valid"].dt.tz_convert(config.TZ).dt.hour).groupby("hl")["pop"].mean()
+                oh = o.dropna(subset=["rain"]).assign(hl=o["time"].dt.tz_convert(config.TZ).dt.hour).groupby("hl")["rain"].max()
+                horas = [int(hh) for hh, r in oh.items() if r > 0]
+                out["ayer"]["horas_lluvia"] = horas
+                out["ayer"]["prob_en_esas_horas"] = (int(round(fh.reindex(horas).mean()))
+                                                    if horas and fh.reindex(horas).notna().any() else None)
     return out
 
 

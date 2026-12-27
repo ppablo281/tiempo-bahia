@@ -134,6 +134,7 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .hc.es-mejor::before{content:"★";position:absolute;top:4px;right:6px;font-size:.7rem;color:var(--ok)}
 .hc[aria-pressed="true"]{border:2px solid var(--texto);background:#fff}
 .hc:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.calib{list-style:none;padding:0;margin:6px 0}.calib li{display:grid;grid-template-columns:78px 1fr auto 40px;gap:8px;align-items:center;font-size:13px;margin:5px 0}.calib .cb{height:8px;border-radius:4px;background:var(--linea,#ddd);overflow:hidden}.calib .cb i{display:block;height:100%;background:#3b82f6}.calib small{opacity:.6;text-align:right}.nota.peq{font-size:12px;opacity:.75}
 .lluvia-t td.pc{font-weight:700}
 /* alertas SMN */
 .alerta{display:block;margin:14px 0 0;border-radius:12px;padding:12px 14px;border:1.5px solid}
@@ -796,6 +797,11 @@ const IC = {
   atardecer: SVG('<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v4M9.5 5.5L12 8l2.5-2.5M5 11.5l1.5 1M19 11.5l-1.5 1"/>'),
 };
 const SELLO = { ok: "✓", justo: "~", no: "✕" };
+function rangoHoras(hs) {
+  const t = [...hs].sort((a, b) => a - b), r = [];
+  for (const h of t) { const u = r[r.length - 1]; if (u && h === u[1] + 1) u[1] = h; else r.push([h, h]); }
+  return r.map(([a, b]) => a === b ? `a las ${a} h` : `de ${a} a ${b + 1} h`).join(", ");
+}
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let SEL = { act: null, fecha: null, hora: null };
 
@@ -1725,7 +1731,7 @@ function render(F) {
   ${v.ayer ? `<div class="ayer">
     <div><b>${v.ayer.dije_max}° / ${v.ayer.fue_max}°</b><span>Máxima de ayer: dije / fue</span></div>
     <div><b>${v.ayer.dije_min}° / ${v.ayer.fue_min}°</b><span>Mínima de ayer: dije / fue</span></div>
-    <div><b>${v.ayer.dije_lluvia ?? "–"}% / ${v.ayer.llovio ? "llovió" : "no llovió"}</b><span>Lluvia de ayer</span></div>
+    <div><b>${(v.ayer.horas_lluvia || []).length ? `llovió ${rangoHoras(v.ayer.horas_lluvia)}` : "no llovió"}</b><span>${(v.ayer.horas_lluvia || []).length && v.ayer.prob_en_esas_horas != null ? `Lluvia de ayer: a esas horas había dicho ${v.ayer.prob_en_esas_horas}%` : `Lluvia de ayer: lo más que dije fue ${v.ayer.dije_lluvia ?? "–"}%`}</span></div>
   </div>` : ""}
   ${(v.por_plazo || []).length ? (() => {
     const ks = ["mio", ...F.metodo.modelos.filter(m => m.id !== "gefs").map(m => m.id)];
@@ -1740,11 +1746,18 @@ function render(F) {
     }).join("")}
     </tbody></table>`;
   })() : ""}
-  ${(v.lluvia_por_plazo || []).length ? `<p class="nota" style="margin-top:16px">Lluvia: cuántas veces acerté si iba a llover o no, según cuánto antes lo dije (llueve si dije 50% o más):</p>
-    <table class="plazos lluvia-t"><thead><tr><th>Anticipación</th><th>Acierto</th><th>Días</th><th>Con lluvia</th></tr></thead><tbody>
-    ${v.lluvia_por_plazo.map(f => `<tr><td>${esc(f.plazo)}</td><td class="pc">${f.acierto}%</td><td>${f.dias}</td><td>${f.dias_lluvia}</td></tr>`).join("")}
-    </tbody></table>` : ""}
-  ${v.acierto_lluvia_dias != null ? `<p class="nota" style="margin-top:14px">Días en que acerté si llovía o no: ${v.acierto_lluvia_dias}%.</p>` : ""}
+  ${v.lluvia_horas && v.lluvia_horas.horas ? (() => {
+    const L = v.lluvia_horas;
+    return `<p class="nota" style="margin-top:16px"><b>Lluvia, hora por hora.</b> Cada hora comparo la probabilidad que había dicho con lo que reportó la estación del aeropuerto a esa hora. En los últimos ${v.dias} días llovió en ${L.horas_lluvia} de ${L.horas} horas.</p>
+    ${L.calibracion.length ? `<p class="nota">Cuando dije… (pronóstico del día anterior)</p>
+    <ul class="calib">${L.calibracion.map(c => `<li><span>${esc(c.rango)}</span>
+      <div class="cb"><i style="width:${c.llovio_pct}%"></i></div><b>llovió en ${c.llovio_pct}%</b><small>${c.horas} h</small></li>`).join("")}</ul>
+    <p class="nota peq">Si el pronóstico es bueno, cuando digo 20% tiene que llover más o menos 2 de cada 10 de esas horas.</p>` : ""}
+    ${L.por_plazo.length ? `<table class="plazos lluvia-t"><thead><tr><th>Anticipación</th><th>Horas con lluvia</th><th>La vi venir</th><th>Avisé y llovió</th></tr></thead><tbody>
+    ${L.por_plazo.map(f => `<tr><td>${esc(f.plazo)}</td><td>${f.horas_lluvia}</td><td class="pc">${f.anticipadas == null ? "–" : f.anticipadas + "%"}</td><td class="pc">${f.avisos_ok == null ? "–" : f.avisos_ok + "%"}<small> (${f.avisos})</small></td></tr>`).join("")}
+    </tbody></table>
+    <p class="nota peq"><b>La vi venir:</b> de las horas en que llovió, en cuántas había dicho 30% o más. <b>Avisé y llovió:</b> de las horas en que dije 50% o más, en cuántas llovió de verdad (entre paréntesis, cuántas veces avisé).</p>` : ""}`;
+  })() : ""}
 
   <p class="pie">Datos: SMN Argentina (WRF, CC BY 2.5 AR), ECMWF (IFS y AIFS, CC BY 4.0), NOAA (GFS y GEFS) y reportes METAR de la estación Bahía Blanca Aero. Se actualiza cada hora. Es un pronóstico casero: ante alertas, seguí al SMN.</p>
   </div>

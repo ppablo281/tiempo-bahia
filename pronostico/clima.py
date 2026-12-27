@@ -74,6 +74,15 @@ def _pct(hist, v):
     return round(100.0 * float((hist < v).mean() + 0.5 * (hist == v).mean()))
 
 
+def _frecuencia(k, como):
+    """k = cuántos días así hay por año en estas dos semanas del calendario."""
+    if k >= 1.5:
+        return f"En estas dos semanas del año suele haber sólo {round(k)} días {como}"
+    if k >= 0.75:
+        return f"En estas dos semanas del año suele haber un solo día {como}"
+    return f"En estas dos semanas del año, un día {como} toca uno cada {round(1 / k)} años"
+
+
 def comparar(loc, fecha: str, tmax, tmin, viento, prob_lluvia):
     """Cómo es este día comparado con la misma época de 1991-2025."""
     D = _datos(loc)
@@ -86,24 +95,29 @@ def comparar(loc, fecha: str, tmax, tmin, viento, prob_lluvia):
     out = {"tmax_pct": p_tmax, "tmin_pct": p_tmin, "viento_pct": p_v,
            "tmax_normal": round(float(np.nanmedian(tx))), "tmin_normal": round(float(np.nanmedian(tn))),
            "viento_normal": round(float(np.nanmedian(vv))), "anios": "1991-2025"}
-    # frase sobre la temperatura
+    # frase sobre la temperatura, en días por año (más fácil de imaginar que "1 de cada N")
+    dias_v = 2 * VENTANA + 1
+    tn_txt = out["tmax_normal"]
     if p_tmax is not None:
+        base = f"Máxima de {round(tmax)}°, cuando lo normal es {tn_txt}°"
         if p_tmax >= 95:
-            out["txt"] = f"Calor excepcional: en esta época, sólo 1 de cada {max(2, round(100 / max(100 - p_tmax, 1)))} días es así de caluroso"
+            k = float(np.nanmean(tx >= tmax - 0.5)) * dias_v
+            out["txt"] = f"Calor excepcional. {base}. {_frecuencia(k, 'así de caluroso')}"
         elif p_tmax >= 80:
-            out["txt"] = f"Más caluroso que lo normal (la máxima típica es {out['tmax_normal']}°)"
+            out["txt"] = f"Más caluroso que lo normal. {base}"
         elif p_tmax <= 5:
-            out["txt"] = f"Fresco excepcional para la fecha (la máxima típica es {out['tmax_normal']}°)"
+            k = float(np.nanmean(tx <= tmax + 0.5)) * dias_v
+            out["txt"] = f"Fresco excepcional. {base}. {_frecuencia(k, 'así de fresco')}"
         elif p_tmax <= 20:
-            out["txt"] = f"Más fresco que lo normal (la máxima típica es {out['tmax_normal']}°)"
+            out["txt"] = f"Más fresco que lo normal. {base}"
         else:
-            out["txt"] = f"Normal para la fecha (la máxima típica es {out['tmax_normal']}°)"
+            out["txt"] = f"Normal para la fecha. {base}"
     # ¿día espectacular? lindo y raro: cálido, poco viento y sin lluvia, como pocos días de esta época
     if (tmax is not None and viento is not None and 25 <= tmax <= 34 and viento <= 25
             and (prob_lluvia or 0) <= 20):
         parecidos = (tx >= tmax - 1) & (tx <= 35) & (vv <= viento + 2) & (ll < 0.5)
         frac = float(np.nanmean(parecidos))
         if frac <= 0.12:
-            n = max(2, round(1 / max(frac, 1 / 60)))
-            out["espectacular"] = f"Día espectacular: en esta época hay un día así 1 de cada {n}"
+            out["espectacular"] = ("Día espectacular: calor lindo, poco viento y sin lluvia. "
+                                   + _frecuencia(max(frac, 1 / 60) * dias_v, "así"))
     return out
