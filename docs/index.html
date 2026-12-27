@@ -1518,7 +1518,7 @@ async function pintarPlanes() {
       return `<button class="pl-card" data-id="${p.id}" data-e="${e}">
         <span class="pl-ic">${IC[p.id] || ""}</span>
         <span class="pl-txt"><span class="pl-n">${esc(p.nombre)}</span>
-          <span class="pl-c">${esc(cuando)}${best && best.cuadros ? " · " + motivos(best.cuadros).slice(0, 2).map(q => esc(q.label.toLowerCase() + " " + q.val)).join(", ") : ""}</span></span>
+          <span class="pl-c">${esc(cuando)}${best && best.cuadros ? " · " + motivos(best.cuadros).slice(0, 2).map(q => esc(/^\d/.test(q.val) ? q.label.toLowerCase() + " " + q.val : q.val.toLowerCase())).join(", ") : ""}</span></span>
         <span class="pl-der"><b>${best ? ELARGO[e] : "–"}</b><span class="pl-t ${gratis ? "g" : ""}">${gratis ? "Gratis" : "Con reserva"}</span><span class="pl-mas">Más info ›</span></span>
       </button>`; }).join("") || `<p class="nota">No hay planes para este filtro.</p>`}</div>
     <p class="nota peq pl-pie">El clima de cada plan sale del pronóstico real, hora por hora. <b>Las empresas, precios y horarios son de ejemplo</b>: todavía no hay comercios adheridos.</p>`;

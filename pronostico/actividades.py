@@ -515,10 +515,10 @@ def _plan_h(act):
                               _lvl(np.nan if np.isnan(sst) else round(sst), *P["agua"])))
         if "olas" in P:
             hs = float(w["olas"].iloc[0]) if "olas" in w and not pd.isna(w["olas"].iloc[0]) else np.nan
+            nv = _lvl(np.nan if np.isnan(hs) else hs, *P["olas"], False)
             cs.append(_cuadro("olas", "Olas", "sin dato" if np.isnan(hs) else
-                              ("Mar tranquilo" if hs < P["olas"][0] else "Mar movido" if hs < P["olas"][1] else "Mucho oleaje"),
-                              "" if np.isnan(hs) else f"{hs:.1f} m mar adentro".replace(".", ","),
-                              _lvl(np.nan if np.isnan(hs) else hs, *P["olas"], False)))
+                              {"ok": "Mar tranquilo", "justo": "Mar movido"}.get(str(nv), "Mucho oleaje"),
+                              "" if np.isnan(hs) else f"{hs:.1f} m mar adentro".replace(".", ","), nv))
         if "nubes" in P:
             tcc = float(w["tcc"].iloc[0]) if "tcc" in w and not pd.isna(w["tcc"].iloc[0]) else np.nan
             cs.append(_cuadro("cielo", "Cielo", "sin dato" if np.isnan(tcc) else
