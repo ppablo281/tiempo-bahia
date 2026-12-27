@@ -481,6 +481,7 @@ def build(now, obs, loc="bb"):
     from . import mareas as _mareas
     marea = _mareas.cargar(loc) if L.get("playa") else None
     acts = actividades.build(fut, days, L, loc, rep, marea)
+    planes = actividades.build_planes(fut, L)
     avisos = _alertas.cargar().get(loc, [])
 
     def rnd(x, n=0):
@@ -528,6 +529,7 @@ def build(now, obs, loc="bb"):
         },
         "verificacion": sb,
         "actividades": acts,
+        "planes": planes,
         "alertas": avisos,
         "mareas_fuente": marea["fuente"] if marea else None,
         "aguavivas_reportes": {"ultimas_24h": sum(1 for r in rep if now - r["hora"] <= timedelta(hours=24))},

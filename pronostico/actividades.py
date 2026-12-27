@@ -216,8 +216,11 @@ def playa_en(hora):
 
 # cómo afecta la playa disponible a cada actividad: (nivel, puntaje, comentario)
 EFECTO_PLAYA = {
-    "tejo": {"nada": ("no", 0.0, "no hay lugar para jugar"), "poca": ("no", 0.12, "casi no queda lugar para jugar"),
-             "media": ("ok", 0.9, "hay lugar"), "mucha": ("ok", 1.0, "lugar de sobra")},
+    # para el tejo la marea no cuenta en la nota: en el centro puede no haber lugar,
+    # pero en las playas más anchas se juega igual. Sólo se avisa.
+    "tejo": {"nada": ("info", None, "en el centro no queda lugar; buscá una playa más ancha"),
+             "poca": ("info", None, "en el centro queda poco lugar; en playas más anchas se juega bien"),
+             "media": ("info", None, "hay lugar para jugar"), "mucha": ("info", None, "lugar de sobra para jugar")},
     "mar": {"nada": ("justo", 0.62, "todos apretados en la arena"), "poca": ("justo", 0.75, "poca arena para la sombrilla"),
             "media": ("ok", 0.95, "lugar para todos"), "mucha": ("ok", 1.0, "lugar de sobra")},
     "caminata": {"nada": ("justo", 0.55, "se camina por la arena blanda"), "poca": ("justo", 0.75, "franja de arena firme angosta"),
@@ -231,7 +234,7 @@ def _playa(hora, act):
         return None
     nivel, sc, com = EFECTO_PLAYA[act][p["c"]]
     return _cuadro("playa", "Marea", p["txt"], f"{p['marea']} ({p['h']:.1f} m): {com}".replace(".", ","),
-                   Nivel(nivel, sc), blando=(act != "tejo"))
+                   "info" if nivel == "info" else Nivel(nivel, sc), blando=True)
 
 
 def _aguavivas(prev, sst, hora=None):
@@ -374,6 +377,10 @@ def por_hora(act, h, date, g):
             ola = next((x for x in c if x["id"] == "olas"), None)
             if ola and ola["val"] == "Oleaje fuerte":
                 extra["aviso"] = "Oleaje fuerte: peligroso para bañarse"
+        if act == "tejo":
+            pl = next((x for x in c if x["id"] == "playa"), None)
+            if pl and pl["val"] in ("Poca playa", "Casi sin playa"):
+                extra["nota"] = "Poca playa en el centro" if pl["val"] == "Poca playa" else "Sin playa en el centro"
         horas.append({"hora": hh, "veredicto": esc["txt"], "nivel": nivel, "escala": esc, **extra,
                       "puntaje": esc["nota"],
                       "t": None if pd.isna(r["t2m"]) else round(float(r["t2m"])),
@@ -387,6 +394,10 @@ def por_hora(act, h, date, g):
     best = max(horas, key=lambda x: x["escala"]["nota"])
     out = {"fecha": date.isoformat(), "nivel": best["nivel"], "escala": best["escala"],
            "mejor": mejor, "horas": horas}
+    notas = [x["hora"] for x in horas if x.get("nota")]
+    if notas:
+        out["nota"] = (f"Marea alta de {notas[0]} a {notas[-1] + 1} h: en el centro queda poca playa, "
+                       "en las playas más anchas se juega igual")
     avisos = [x["hora"] for x in horas if x.get("aviso")]
     if avisos:
         out["aviso"] = (f"Oleaje fuerte de {avisos[0]} a {avisos[-1] + 1} h: peligroso para bañarse"
@@ -457,4 +468,94 @@ def build(fut, days, L, loc, reportes=None, mareas=None):
             nombre, franja = NOMBRES[act]
             out.append({"id": act, "nombre": nombre, "franja": franja, "por_hora": act in POR_HORA,
                         "dias": dias[:10]})
+    return out
+
+
+# ---------------------------------------------------------------- más planes (pestaña "Planes")
+# Cada plan se evalúa hora por hora con el pronóstico real. Umbrales: (ok, justo).
+PLANES = {
+    "cuatro":    {"nombre": "4×4 en los médanos", "horas": range(9, 21), "tipo": "pago",
+                  "viento": (25, 40), "lluvia": (20, 40), "sens": (16, 30)},
+    "kayak":     {"nombre": "Kayak", "horas": range(8, 20), "tipo": "pago",
+                  "viento": (12, 20), "olas": (0.6, 1.0), "lluvia": (10, 30), "sens": (19, 30)},
+    "banana":    {"nombre": "Banana en el mar", "horas": range(10, 20), "tipo": "pago",
+                  "viento": (15, 25), "olas": (0.8, 1.3), "lluvia": (10, 30), "calor": (25, 21), "agua": (19, 16)},
+    "cabalgata": {"nombre": "Cabalgata por la playa", "horas": range(8, 21), "tipo": "pago",
+                  "viento": (20, 35), "lluvia": (15, 35), "sens": (15, 28)},
+    "estrellas": {"nombre": "Mirar las estrellas en el observatorio", "horas": range(21, 24), "tipo": "pago",
+                  "nubes": (20, 50), "lluvia": (10, 30), "viento": (20, 35), "sens": (13, 26), "luna": True},
+    "pesca":     {"nombre": "Pesca de costa", "horas": range(6, 22), "tipo": "gratis",
+                  "viento": (18, 30), "olas": (1.0, 1.6), "lluvia": (20, 40)},
+    "bici":      {"nombre": "Bici por la costa", "horas": range(7, 22), "tipo": "gratis",
+                  "viento": (15, 25), "lluvia": (10, 30), "sens": (16, 28)},
+}
+
+
+def _luna(hora):
+    """Fracción iluminada de la luna (0 = luna nueva, 1 = llena)."""
+    dias = (pd.Timestamp(hora).tz_convert("UTC") - pd.Timestamp("2000-01-06 18:14", tz="UTC")).total_seconds() / 86400
+    edad = dias % 29.530589
+    return (1 - np.cos(2 * np.pi * edad / 29.530589)) / 2, edad
+
+
+def _plan_h(act):
+    P = PLANES[act]
+
+    def f(w, prev):
+        t, sens = float(w["t2m"].iloc[0]), float(w["feels"].iloc[0])
+        cs = []
+        if "calor" in P:
+            cs.append(_cuadro("calor", "Calor", f"{round(t)}°", f"sensación {round(sens)}°", _lvl(round(t), *P["calor"])))
+        if "sens" in P:
+            cs.append(_cuadro("calor", "Temperatura", f"{round(t)}°", f"sensación {round(sens)}°",
+                              _banda(sens, P["sens"][0], P["sens"][1]), blando=act == "estrellas"))
+        if "agua" in P:
+            sst = float(w["sst"].iloc[0]) if "sst" in w and not pd.isna(w["sst"].iloc[0]) else np.nan
+            cs.append(_cuadro("agua", "Agua", "sin dato" if np.isnan(sst) else f"{sst:.0f}°", "temperatura del mar",
+                              _lvl(np.nan if np.isnan(sst) else round(sst), *P["agua"])))
+        if "olas" in P:
+            hs = float(w["olas"].iloc[0]) if "olas" in w and not pd.isna(w["olas"].iloc[0]) else np.nan
+            cs.append(_cuadro("olas", "Olas", "sin dato" if np.isnan(hs) else
+                              ("Mar tranquilo" if hs < P["olas"][0] else "Mar movido" if hs < P["olas"][1] else "Mucho oleaje"),
+                              "" if np.isnan(hs) else f"{hs:.1f} m mar adentro".replace(".", ","),
+                              _lvl(np.nan if np.isnan(hs) else hs, *P["olas"], False)))
+        if "nubes" in P:
+            tcc = float(w["tcc"].iloc[0]) if "tcc" in w and not pd.isna(w["tcc"].iloc[0]) else np.nan
+            cs.append(_cuadro("cielo", "Cielo", "sin dato" if np.isnan(tcc) else
+                              ("Despejado" if tcc < 20 else "Algunas nubes" if tcc < 50 else "Nublado"),
+                              "" if np.isnan(tcc) else f"{round(tcc)}% de nubes",
+                              _lvl(np.nan if np.isnan(tcc) else tcc, *P["nubes"], False)))
+        if P.get("luna"):
+            ilum, edad = _luna(w["valid"].iloc[0])
+            val = ("Luna nueva" if ilum < 0.1 else "Luna llena" if ilum > 0.9 else
+                   ("Luna creciente" if edad < 14.77 else "Luna menguante"))
+            cs.append(_cuadro("luna", "Luna", val, f"{round(ilum * 100)}% iluminada: "
+                              + ("cielo bien oscuro" if ilum < 0.3 else "algo de luz" if ilum < 0.7 else "la luna opaca las estrellas débiles"),
+                              Nivel("ok", 1.0) if ilum < 0.3 else Nivel("ok", 0.85) if ilum < 0.7 else Nivel("justo", 0.65), blando=True))
+        if "viento" in P:
+            cs.append(_viento(w, *P["viento"]))
+        cs.append(_lluvia(w, *P["lluvia"]))
+        return cs
+    return f
+
+
+for _k, _p in PLANES.items():
+    POR_HORA[_k] = _plan_h(_k)
+    HORARIOS[_k] = _p["horas"]
+
+
+def build_planes(fut, L):
+    """Planes extra de la pestaña Planes (por ahora, Monte Hermoso)."""
+    if not L.get("playa"):
+        return []
+    h = fut.copy()
+    loc_t = h["valid"].dt.tz_convert(config.TZ)
+    h["date"], h["hl"] = loc_t.dt.date, loc_t.dt.hour
+    out = []
+    for act, P in PLANES.items():
+        dias = [d for date, g in h.groupby("date") if (d := por_hora(act, h, date, g))]
+        if dias:
+            hs = list(P["horas"])
+            out.append({"id": act, "nombre": P["nombre"], "tipo": P["tipo"], "por_hora": True,
+                        "franja": f"hora por hora, de {hs[0]} a {hs[-1] + 1 if hs[-1] < 23 else 24} h", "dias": dias[:10]})
     return out

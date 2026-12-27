@@ -134,6 +134,26 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .hc.es-mejor::before{content:"★";position:absolute;top:4px;right:6px;font-size:.7rem;color:var(--ok)}
 .hc[aria-pressed="true"]{border:2px solid var(--texto);background:#fff}
 .hc:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.pl-cab h2{margin:4px 0 2px;font-size:1.25rem}.pl-cab p{margin:0 0 10px;color:var(--suave);font-size:.88rem}
+.pl-dias{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.pl-dias::-webkit-scrollbar{display:none}
+.pl-dias button{all:unset;cursor:pointer;flex:none;padding:7px 13px;border-radius:99px;background:#fff;font-weight:700;font-size:.86rem;color:var(--suave)}
+.pl-dias button[aria-pressed="true"]{background:var(--tinta);color:#fff}
+.pl-lista{display:flex;flex-direction:column;gap:8px}
+.pl-card{all:unset;cursor:pointer;box-sizing:border-box;display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;background:#fff;border-radius:16px;padding:11px 12px;border-left:6px solid var(--e,#C9D3CC)}
+.pl-ic{width:40px;height:40px;border-radius:12px;background:#EEF1EC;display:grid;place-items:center}.pl-ic svg{width:24px;height:24px}
+.pl-txt{display:flex;flex-direction:column;gap:2px;min-width:0}.pl-n{font-weight:800;font-size:.98rem}
+.pl-c{font-size:.8rem;color:var(--suave);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pl-der{display:flex;flex-direction:column;align-items:flex-end;gap:3px}.pl-der b{color:var(--e,var(--texto));font-size:.92rem}
+.pl-t{font-size:.7rem;font-weight:700;padding:2px 7px;border-radius:99px;background:#E4E0F3;color:var(--tinta)}.pl-t.g{background:#DDEFE2;color:#1E7A4C}
+.pl-mas{font-size:.74rem;font-weight:700;color:var(--tinta)}
+.pl-pie{margin-top:12px}.pl-desc{margin:0 0 10px;font-size:.9rem}
+.pl-gratis{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#DDEFE2;color:#1E5E3C;font-weight:700}
+.pl-emp-t{margin:16px 0 6px}.pl-emp-t small{font-weight:600;color:var(--suave);font-size:.75rem;margin-left:6px}
+.pl-emp{background:#F4F6F2;border-radius:14px;padding:10px 12px;margin-bottom:8px}.pl-emp p{margin:3px 0;font-size:.86rem}.pl-emp .peq{color:var(--suave);font-size:.8rem}
+.pl-emp-c{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.pl-emp-c span{font-weight:700;font-size:.86rem}
+.pl-res{all:unset;margin-top:6px;padding:7px 12px;border-radius:99px;background:#E4E0F3;color:var(--tinta);font-weight:700;font-size:.82rem;opacity:.7}
+.nt{display:block;font-size:.76rem;font-weight:700;color:#7A5A12}
+.nota-playa{margin:0 0 10px;padding:9px 12px;border-radius:12px;background:#FBF1D9;color:#6B4E10;font-size:.88rem}
 .calib{list-style:none;padding:0;margin:6px 0}.calib li{display:grid;grid-template-columns:78px 1fr auto 40px;gap:8px;align-items:center;font-size:13px;margin:5px 0}.calib .cb{height:8px;border-radius:4px;background:var(--linea,#ddd);overflow:hidden}.calib .cb i{display:block;height:100%;background:#3b82f6}.calib small{opacity:.6;text-align:right}.nota.peq{font-size:12px;opacity:.75}
 .lluvia-t td.pc{font-weight:700}
 /* alertas SMN */
@@ -401,7 +421,7 @@ summary{cursor:pointer;padding:12px 2px;font-weight:600}
 .vista{display:none}
 .vista.on{display:block}
 #app{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:1500;display:grid;grid-template-columns:repeat(6,1fr);
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:1500;display:grid;grid-template-columns:repeat(7,1fr);
   background:#F6F8F5ee;backdrop-filter:blur(10px);border-top:1px solid #D5DED8;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
 .tabs button{all:unset;cursor:pointer;position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px;border-radius:12px;color:var(--suave)}
 .tabs button svg{width:24px;height:24px}
@@ -927,7 +947,7 @@ function celdas(F) {
   return (F.actividades || []).filter(a => a.por_hora && a.id !== "patio").map(a => {
     const c = {};
     for (const d of a.dias) d.horas.forEach(x => c[`${d.fecha}T${x.hora}`] =
-      ({ ...peor({ e: x.escala.id, m: x.mejor, aviso: x.aviso }, ajusteAhora(d.fecha, x.hora)), cs: x.cuadros }));
+      ({ ...peor({ e: x.escala.id, m: x.mejor, aviso: x.aviso }, ajusteAhora(d.fecha, x.hora)), cs: x.cuadros, nota: x.nota }));
     return { id: a.id, c };
   });
 }
@@ -980,7 +1000,7 @@ function pintarPartitura() {
   const lbls = lblsDe(sel);
   const filasDe = sel => { const evSel = EV[k(sel)]; return R.map(r => { const c = r.c[k(sel)]; if (!c) return "";
     return `<button class="pfila" data-act="${r.id}" data-e="${c.e}"><i></i>
-      <span class="pf-txt"><span class="pf-nom">${IC[r.id] || ""}${NCORTO[r.id]}</span>${c.aviso ? `<span class="av">⚠ ${esc(c.aviso)}</span>` : ""}
+      <span class="pf-txt"><span class="pf-nom">${IC[r.id] || ""}${NCORTO[r.id]}</span>${c.aviso ? `<span class="av">⚠ ${esc(c.aviso)}</span>` : ""}${c.nota ? `<span class="nt">🏖 ${esc(c.nota)}</span>` : ""}
         <span class="pf-cs">${motivos(c.cs).map(q => `<span class="pq" data-n="${q.nivel}">${esc(q.label)} <b>${esc(q.val)}</b></span>`).join("")}</span></span>
       <b>${c.m ? "★ " : ""}${ELARGO[c.e]}</b><span class="fl">›</span></button>`; }).join(""); };
   // amanecer y atardecer del día elegido, uno al lado del otro
@@ -1065,7 +1085,7 @@ function pintarPartitura() {
       <div class="hh-acts">${R.map(r => { const c = r.c[k(x)]; if (!c) return "";
         return `<button class="hh-act" data-act="${r.id}" data-e="${c.e}">
           <span class="hh-cab"><span class="pf-nom">${IC[r.id] || ""}${NCORTO[r.id]}</span><b>${c.m ? "★ " : ""}${ELARGO[c.e]}</b><span class="fl">›</span></span>
-          ${c.aviso ? `<span class="av">⚠ ${esc(c.aviso)}</span>` : ""}
+          ${c.aviso ? `<span class="av">⚠ ${esc(c.aviso)}</span>` : ""}${c.nota ? `<span class="nt">🏖 ${esc(c.nota)}</span>` : ""}
           <span class="hh-cs">${(c.cs || []).map(q => `<span class="pq" data-n="${q.nivel}">${esc(q.label)} <b>${esc(q.val)}</b></span>`).join("")}</span>
         </button>`; }).join("") || '<p class="nada">A esta hora no hay actividades.</p>'}</div>`;
     A.querySelectorAll(".hn").forEach(b => b.onclick = () => { const m = +b.dataset.n; if (!H[m]) return; marcar(H[m]); hojaHora(m); });
@@ -1157,12 +1177,13 @@ function pintarAct() {
     e = { id: aj.e, txt: ELARGO[aj.e], frase: fr[aj.e] || "" };
     item = { ...item, veredicto: ELARGO[aj.e], nivel: "no", escala: e };
   }
-  const avisoMar = ajTxt + (a.id === "mar" && d.aviso ? `<p class="aviso-mar">⚠ ${esc(d.aviso)}</p>` : "");
+  const avisoMar = ajTxt + (a.id === "mar" && d.aviso ? `<p class="aviso-mar">⚠ ${esc(d.aviso)}</p>` : "")
+    + (item.nota ? `<p class="nota-playa">🏖 ${esc(item.nota)}: en las playas más anchas se juega igual. La marea no cuenta para la nota.</p>` : "");
   const tira = a.por_hora ? `<div class="tira" role="group" aria-label="Elegir hora">
       ${d.horas.map(x => `<button class="hc ${x.mejor ? "es-mejor" : ""} ${x.escala && ["top", "exc"].includes(x.escala.id) ? "ideal" : ""}" data-e="${x.escala ? x.escala.id : ""}" data-h="${x.hora}" aria-pressed="${x.hora === SEL.hora}" title="${esc(x.veredicto)}">
         <span class="h">${x.hora} h</span>${x.cond ? icono(x.cond, x.dia) : ""}
         <span class="t">${x.t != null ? x.t + "°" : "–"}</span><span class="w">${x.v != null ? x.v + " km/h" : ""}</span>
-        <span class="b" data-n="${x.nivel}" ${x.escala ? `data-e="${x.escala.id}"` : ""}></span><span class="q">${x.escala ? ELARGO[x.escala.id] : ""}${x.aviso ? " ⚠" : ""}</span></button>`).join("")}
+        <span class="b" data-n="${x.nivel}" ${x.escala ? `data-e="${x.escala.id}"` : ""}></span><span class="q">${x.escala ? ELARGO[x.escala.id] : ""}${x.aviso ? " ⚠" : ""}${x.nota ? " 🏖" : ""}</span></button>`).join("")}
     </div>` : "";
   el.innerHTML = `
     <div class="hoja-top">
@@ -1407,6 +1428,7 @@ const TABS = [
   { v: "hacemos", n: "Qué hacemos", ic: TI('<path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="1.6"/>') },
   { v: "hoy", n: "Ahora", ic: TI('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>') },
   { v: "finde", n: "Finde", ic: TI('<path d="M3 20h18"/><path d="M5 20c1-4 3.5-6 7-6s6 2 7 6"/><path d="M12 14V4l6 3-6 3"/>') },
+  { v: "planes", n: "Planes", ic: TI('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><path d="M9.5 9.5l1.7 1.7L15 7.5"/>') },
   { v: "radar", n: "Radar", ic: TI('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/>') },
   { v: "dias", n: "Días", ic: TI('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>') },
   { v: "mas", n: "Más", ic: TI('<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>') },
@@ -1420,6 +1442,7 @@ function mostrarVista(v, arriba) {
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.v === v));
   if (v === "radar" && R.mapa) setTimeout(() => R.mapa.invalidateSize(), 30);
   if (v === "finde") pintarFinde();
+  if (v === "planes") pintarPlanes();
   if (v === "hacemos") pintarPartitura();
   if (arriba) window.scrollTo({ top: 0 });
 }
@@ -1430,6 +1453,112 @@ document.addEventListener("click", e => {
   if (ir) { e.preventDefault(); mostrarVista(ir.dataset.ir, true); }
 });
 
+
+/* ---------- Planes: más actividades en Monte Hermoso (clima real, empresas de ejemplo) ---------- */
+const IC_PLAN = {
+  cuatro: SVG('<path d="M3 15l2-5h9l3 3h3a1 1 0 0 1 1 1v2H3z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M2 21c4-2 8-2 10-1s6 1 10-1"/>'),
+  kayak: SVG('<path d="M2 15c5 3 15 3 20 0-5-2-15-2-20 0z"/><path d="M6 6l12 12M5 5l2-1 1 2M19 19l-2 1-1-2"/>'),
+  banana: SVG('<path d="M3 13c3 4 13 4 18-2"/><path d="M5 13a3 3 0 0 1 6 0M11 13a3 3 0 0 1 6 0"/><path d="M2 19c2.5 0 2.5-1.5 5-1.5s2.5 1.5 5 1.5 2.5-1.5 5-1.5 2.5 1.5 5 1.5"/>'),
+  cabalgata: SVG('<path d="M5 20v-6l2-4 5-1 3-4 2 1-1 3 3 3-1 2-3-1-2 3v4"/><path d="M8 14v6M15 16v4"/>'),
+  estrellas: SVG('<path d="M12 3l1.6 3.6 3.9.4-3 2.6.9 3.8L12 11.5 8.6 13.4l.9-3.8-3-2.6 3.9-.4z"/><path d="M5 21l4-5M9 21l2-4M19 17v4M17 19h4"/>'),
+  pesca: SVG('<path d="M5 21V3l12 6"/><path d="M17 9v7a2 2 0 1 1-2-2"/><path d="M2 21h8"/>'),
+  bici: SVG('<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l4-7h5l3 7M10 9l3 7h-3M14 6h3"/>'),
+  luna: SVG('<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5 7.5 7.5 0 1 0 19 14.5z"/>'),
+};
+Object.assign(IC, IC_PLAN);
+// Empresas, precios y horarios inventados: sólo para mostrar cómo se vería.
+const PLAN_INFO = {
+  cuatro: { txt: "Salida en camioneta por los médanos que rodean el balneario, con paradas para fotos y bajada en tabla.",
+    empresas: [{ n: "Médanos Aventura", p: "$25.000 por persona", d: "1 h 30", h: "salidas 10, 15 y 18 h", x: "Sale desde la costanera. Chicos desde 6 años." },
+               { n: "Dunas del Sur 4×4", p: "$40.000 la camioneta (hasta 4)", d: "2 h", h: "a convenir", x: "Incluye sandboard y mate en el médano." }] },
+  kayak: { txt: "Remada tranquila cerca de la costa. Con viento o mar movido cansa mucho y es más peligroso.",
+    empresas: [{ n: "Remadas Monte", p: "$12.000 la hora", d: "alquiler por hora", h: "9 a 19 h", x: "Kayak doble, chaleco y remo incluidos." },
+               { n: "Kayak & Costa", p: "$18.000 por persona", d: "2 h, con guía", h: "salidas 9 y 17 h", x: "Para principiantes. Se suspende con viento." }] },
+  banana: { txt: "Te pasean en un gomón inflable tirado por una lancha y al final te tiran al agua. Ideal con calor y mar tranquilo.",
+    empresas: [{ n: "Banana Loca", p: "$8.000 por persona", d: "15 min", h: "11 a 19 h", x: "Desde 8 años, con chaleco. Grupos de hasta 6." },
+               { n: "Playa Activa", p: "$15.000 el combo", d: "banana + gomón", h: "12 a 19 h", x: "Sale frente al balneario central." }] },
+  cabalgata: { txt: "Paseo a caballo por la orilla y los médanos. Al atardecer es lo más lindo.",
+    empresas: [{ n: "Caballos del Faro", p: "$20.000 por persona", d: "1 h", h: "salidas 9, 18 y 19:30 h", x: "Caballos mansos, para principiantes." }] },
+  estrellas: { txt: "Observación con telescopios y charla sobre el cielo austral. Lo ideal: cielo despejado, poco viento y luna chica.",
+    empresas: [{ n: "Observatorio Cielo Austral", p: "$6.000 la entrada (menores $3.000)", d: "1 h", h: "funciones 21:30 y 23 h", x: "Si está nublado, la función es en la cúpula con proyección." }] },
+  pesca: { txt: "Desde la orilla, con caña propia. Mejor con mar tranquilo y poco viento.", gratis: true },
+  bici: { txt: "Por la costanera y las calles del balneario. Con viento en contra se hace pesado.", gratis: true },
+};
+let PLAN_DIA = null, PLAN_FILTRO = "todos";
+async function pintarPlanes() {
+  const el = $("#planes");
+  if (!el) return;
+  let F;
+  try { F = await datosMH(); } catch (e) { el.innerHTML = `<p class="nota">No pude cargar el pronóstico de Monte Hermoso.</p>`; return; }
+  const P = F.planes || [];
+  if (!P.length) { el.innerHTML = `<p class="nota">Los planes aparecen con la próxima actualización del pronóstico.</p>`; return; }
+  const hoy = isoLocal(new Date(F.emitido)), man = isoLocal(new Date(new Date(F.emitido).getTime() + 864e5));
+  const fechas = [...new Set(P.flatMap(p => p.dias.map(d => d.fecha)))].sort().filter(f => f >= hoy);
+  if (!PLAN_DIA || !fechas.includes(PLAN_DIA)) PLAN_DIA = fechas[0];
+  const nd = f => { if (f === hoy) return "Hoy"; if (f === man) return "Mañana"; const d = new Date(f + "T12:00:00-03:00"); return DIAS[d.getUTCDay()].slice(0, 3) + " " + d.getUTCDate(); };
+  const ahora = horaAhora(F);
+  const lista = P.map(p => {
+    const d = p.dias.find(x => x.fecha === PLAN_DIA);
+    const hs = d ? d.horas.filter(x => PLAN_DIA !== hoy || x.hora >= ahora) : [];
+    const best = hs.length ? hs.reduce((a, b) => b.escala.nota > a.escala.nota ? b : a) : null;
+    return { p, d, best, gratis: (PLAN_INFO[p.id] || {}).gratis };
+  }).filter(x => PLAN_FILTRO === "todos" || (PLAN_FILTRO === "gratis") === !!x.gratis)
+    .sort((a, b) => (b.best ? b.best.escala.nota : -1) - (a.best ? a.best.escala.nota : -1));
+  const dext = (F.dias || []).find(x => x.fecha === PLAN_DIA);
+  el.innerHTML = `
+    <div class="pl-cab"><h2>Planes en Monte Hermoso</h2><p>Ordenados según el pronóstico. Tocá uno para ver horarios y más info.</p></div>
+    <div class="pl-dias" role="group" aria-label="Elegir día">${fechas.map(f => `<button data-f="${f}" aria-pressed="${f === PLAN_DIA}">${esc(nd(f))}</button>`).join("")}</div>
+    <div class="fsel pl-fil" role="group" aria-label="Filtrar">${[["todos", "Todos"], ["gratis", "Gratis"], ["pago", "Con reserva"]].map(([k, t]) =>
+      `<button data-k="${k}" aria-pressed="${k === PLAN_FILTRO}">${t}</button>`).join("")}</div>
+    ${dext && dext.extendido ? `<p class="nota peq">Pronóstico extendido: puede cambiar bastante.</p>` : ""}
+    <div class="pl-lista">${lista.map(({ p, d, best, gratis }) => {
+      const e = best ? best.escala.id : "";
+      const cuando = !best ? (PLAN_DIA === hoy ? "Ya no quedan horarios hoy" : "Sin datos") :
+        d.mejor && PLAN_DIA !== hoy ? `Mejor ${d.mejor}` : `Mejor a las ${best.hora} h`;
+      return `<button class="pl-card" data-id="${p.id}" data-e="${e}">
+        <span class="pl-ic">${IC[p.id] || ""}</span>
+        <span class="pl-txt"><span class="pl-n">${esc(p.nombre)}</span>
+          <span class="pl-c">${esc(cuando)}${best && best.cuadros ? " · " + motivos(best.cuadros).slice(0, 2).map(q => esc(q.label.toLowerCase() + " " + q.val)).join(", ") : ""}</span></span>
+        <span class="pl-der"><b>${best ? ELARGO[e] : "–"}</b><span class="pl-t ${gratis ? "g" : ""}">${gratis ? "Gratis" : "Con reserva"}</span><span class="pl-mas">Más info ›</span></span>
+      </button>`; }).join("") || `<p class="nota">No hay planes para este filtro.</p>`}</div>
+    <p class="nota peq pl-pie">El clima de cada plan sale del pronóstico real, hora por hora. <b>Las empresas, precios y horarios son de ejemplo</b>: todavía no hay comercios adheridos.</p>`;
+  el.querySelectorAll(".pl-dias button").forEach(b => b.onclick = () => { PLAN_DIA = b.dataset.f; pintarPlanes(); });
+  el.querySelectorAll(".pl-fil button").forEach(b => b.onclick = () => { PLAN_FILTRO = b.dataset.k; pintarPlanes(); });
+  el.querySelectorAll(".pl-card").forEach(b => b.onclick = () => abrirPlan(F, b.dataset.id));
+  const sel = el.querySelector('.pl-dias [aria-pressed="true"]'); if (sel) sel.scrollIntoView({ block: "nearest", inline: "center" });
+}
+function abrirPlan(F, id, hora) {
+  const p = (F.planes || []).find(x => x.id === id); if (!p) return;
+  const d = p.dias.find(x => x.fecha === PLAN_DIA) || p.dias[0];
+  const I = PLAN_INFO[id] || {};
+  const hoy = isoLocal(new Date(F.emitido)), ahora = horaAhora(F);
+  const hs = d.horas.filter(x => d.fecha !== hoy || x.hora >= ahora);
+  const best = hs.length ? hs.reduce((a, b) => b.escala.nota > a.escala.nota ? b : a) : d.horas[0];
+  const x = hs.find(y => y.hora === hora) || best;
+  const pintar = () => {
+    const A = $("#act");
+    A.innerHTML = `
+      <div class="hoja-top"><span class="hoja-ic">${IC[id] || ""}</span><h3>${esc(p.nombre)}</h3><button class="hoja-x" data-cerrar aria-label="Cerrar">✕</button></div>
+      <p class="pl-desc">${esc(I.txt || "")}</p>
+      <div class="tira" role="group" aria-label="Elegir hora">${hs.map(y => `<button class="hc ${y.mejor ? "es-mejor" : ""}" data-e="${y.escala.id}" data-h="${y.hora}" aria-pressed="${y.hora === x.hora}">
+        <span class="h">${y.hora} h</span>${y.cond ? icono(y.cond, y.dia) : ""}<span class="t">${y.t != null ? y.t + "°" : "–"}</span><span class="w">${y.v != null ? y.v + " km/h" : ""}</span>
+        <span class="b" data-n="${y.nivel}" data-e="${y.escala.id}"></span><span class="q">${ELARGO[y.escala.id]}</span></button>`).join("")}</div>
+      <div class="tarjeta" data-n="${x.nivel}" data-e="${x.escala.id}">
+        <p class="ver">${esc(ELARGO[x.escala.id])} a las ${x.hora} h</p><p class="frase">${esc(x.escala.frase || "")}</p>
+        ${d.mejor ? `<p class="mejor-txt">Mejor momento del día: <b>★ ${esc(d.mejor)}</b></p>` : ""}
+        <div class="cuadros ${x.cuadros.length === 4 ? "c4" : ""}">${x.cuadros.map(c => `<div class="cuadro" data-n="${c.nivel}">
+          ${SELLO[c.nivel] ? `<span class="sello">${SELLO[c.nivel]}</span>` : ""}<span class="lab">${IC[c.id] || ""}${esc(c.label)}</span>
+          <span class="val ${String(c.val).length > 10 ? "largo" : ""}">${esc(c.val)}</span><span class="det">${esc(c.det)}</span></div>`).join("")}</div>
+      </div>
+      ${I.gratis ? `<p class="pl-gratis">Gratis: no hace falta reservar.</p>` : `<h4 class="pl-emp-t">Dónde hacerlo <small>empresas de ejemplo</small></h4>
+        ${(I.empresas || []).map(e => `<div class="pl-emp"><div class="pl-emp-c"><b>${esc(e.n)}</b><span>${esc(e.p)}</span></div>
+          <p>${esc(e.d)} · ${esc(e.h)}</p><p class="peq">${esc(e.x)}</p>
+          <button class="pl-res" disabled>Reservar (próximamente)</button></div>`).join("")}`}`;
+    A.querySelectorAll(".hc").forEach(b => b.onclick = () => { const y = hs.find(z => z.hora === +b.dataset.h); if (y) { Object.assign(x, {}); abrirPlan(F, id, y.hora); } });
+  };
+  HOJA_MODO = "plan";
+  abrirHoja(pintar);
+}
 
 /* ---------- escapada de fin de semana a Monte Hermoso ---------- */
 let FMH = null;
@@ -1663,6 +1792,9 @@ function render(F) {
   </div>
   <div class="vista" data-v="finde">
   <section id="finde" aria-label="Escapada de fin de semana"></section>
+  </div>
+  <div class="vista" data-v="planes">
+  <section id="planes" aria-label="Más planes"></section>
   </div>
   <div class="vista" data-v="radar">
   <section class="radar" id="radar" aria-label="Radar de lluvia">
